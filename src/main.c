@@ -8,7 +8,11 @@ int main(void) {
     while (true) {
         for (int i = 0; i < 8; i++) {
             audio_set_frequency(notes[i]);
-            sleep_ms(300);
+            audio_play();
+            sleep_ms(250);
+            audio_stop();
+            sleep_ms(80);
         }
+        sleep_ms(1000);
     }
 }
