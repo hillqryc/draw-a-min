@@ -1,5 +1,5 @@
-#ifndef PWM_H
-#define PWM_H
+#ifndef AUDIO_H
+#define AUDIO_H
 
 #include "pico/types.h"
 
