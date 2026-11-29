@@ -1,6 +1,8 @@
 #ifndef PWM_H
 #define PWM_H
 
-void audio_init(int gpio);
+#include "pico/types.h"
+
+void audio_init(uint gpio);
 
 #endif 
