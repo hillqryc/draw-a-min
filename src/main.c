@@ -3,5 +3,12 @@
 
 int main(void) {
     audio_init(15);
-    while (true) {}
+    float notes[] = {261.63f, 293.66f, 329.63f, 349.23f,
+                     392.00f, 440.00f, 493.88f, 523.25f};
+    while (true) {
+        for (int i = 0; i < 8; i++) {
+            audio_set_frequency(notes[i]);
+            sleep_ms(300);
+        }
+    }
 }

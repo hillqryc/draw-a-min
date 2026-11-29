@@ -4,5 +4,6 @@
 #include "pico/types.h"
 
 void audio_init(uint gpio);
+void audio_set_frequency(float hz); 
 
 #endif 
