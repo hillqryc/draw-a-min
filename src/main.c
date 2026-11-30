@@ -40,10 +40,19 @@ int main(void) {
             audio_play();
 
             sleep_ms(5);
-            printf("%.2f Hz; shape=%s; playing=%d\n",audio_get_frequency(), names[audio_get_wavetable_id()], audio_is_playing());
+            printf("%.2f Hz; shape=%s; playing=%d; maxtick=%lu us\n",
+                   audio_get_frequency(),
+                   names[audio_get_wavetable_id()],
+                   audio_is_playing(),
+                   (unsigned long)audio_get_max_tick_us());
+            audio_reset_max_tick_us();
 
-            sleep_ms(360);
-            audio_stop();
+            absolute_time_t end = make_timeout_time_ms(360);
+            volatile float junk = 0;
+            int k = 0;
+            while (!time_reached(end)) {
+                junk += sinf(k++);
+            }
             sleep_ms(40);
         }
         sleep_ms(1500);

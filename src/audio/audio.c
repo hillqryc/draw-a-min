@@ -1,3 +1,5 @@
+#pragma GCC optimize("O2") // for fast compilation
+
 #include "pico/stdlib.h"
 #include "audio.h"
 #include "hardware/pwm.h"
@@ -24,8 +26,12 @@ static volatile int active  = 0;
 static volatile int pending = -1;
 static volatile uint8_t active_id  = 0;
 static volatile uint8_t pending_id = 0;
+static volatile uint32_t max_tick_us = 0; // for measuring speed of tick
 
-static bool audio_tick(repeating_timer_t *rt) {
+// function in RAM for faster accesses
+static bool __not_in_flash_func(audio_tick)(repeating_timer_t *rt) {
+    uint32_t start = time_us_32(); // comment this out later
+    
     if (pending >= 0) {
         active = pending;
         active_id = pending_id;
@@ -44,6 +50,9 @@ static bool audio_tick(repeating_timer_t *rt) {
     uint16_t level = MID + ((sample * gain) >> 15);
 
     pwm_set_gpio_level(audio_gpio, level);
+
+    uint32_t took = time_us_32() - start;
+    if (took > max_tick_us) max_tick_us = took;
     return true; 
 }
 
@@ -115,4 +124,13 @@ bool audio_is_playing(void) {
 
 uint8_t audio_get_wavetable_id(void) {
     return active_id;
+}
+
+// for measuring tick speed 
+uint32_t audio_get_max_tick_us(void) { 
+    return max_tick_us; 
+}
+
+void audio_reset_max_tick_us(void) { 
+    max_tick_us = 0; 
 }
