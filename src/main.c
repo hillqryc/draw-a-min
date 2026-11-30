@@ -1,9 +1,13 @@
 #include "pico/stdlib.h"
 #include "audio/audio.h"
 #include <math.h>
+#include <stdio.h>
 
 int main(void) {
-    /*testing pwm stuff*/
+    stdio_init_all(); 
+
+    
+    /*-- testing pwm stuff -- */
     audio_init(15);
     audio_set_volume(0.10f);
     
@@ -26,13 +30,18 @@ int main(void) {
         349.23f, 349.23f, 329.63f, 329.63f, 293.66f, 293.66f, 261.63f   // F F E E D D C
     };
     int count = sizeof(notes) / sizeof(notes[0]);
+    const char *names[] = {"sine", "square", "saw"};
     while (true) {
-        audio_set_wavetable(shapes[s], AUDIO_TABLE_LEN);
+        audio_set_wavetable(shapes[s], AUDIO_TABLE_LEN, s);
         s = (s + 1) % 3;
 
         for (int i = 0; i < count; i++) {
             audio_set_frequency(notes[i]);
             audio_play();
+
+            sleep_ms(5);
+            printf("%.2f Hz; shape=%s; playing=%d\n",audio_get_frequency(), names[audio_get_wavetable_id()], audio_is_playing());
+
             sleep_ms(360);
             audio_stop();
             sleep_ms(40);

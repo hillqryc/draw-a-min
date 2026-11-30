@@ -22,10 +22,13 @@ static volatile int32_t volume = 128;
 static int16_t tables[2][AUDIO_TABLE_LEN];
 static volatile int active  = 0;
 static volatile int pending = -1;
+static volatile uint8_t active_id  = 0;
+static volatile uint8_t pending_id = 0;
 
 static bool audio_tick(repeating_timer_t *rt) {
     if (pending >= 0) {
-        active  = pending;
+        active = pending;
+        active_id = pending_id;
         pending = -1;
     }
 
@@ -79,12 +82,13 @@ void audio_set_volume(float v) {
     volume = (int32_t)(v * MAX_SWING);
 }
 
-bool audio_set_wavetable(const int16_t *samples, int count) {
+bool audio_set_wavetable(const int16_t *samples, int count, uint8_t id) {
     if (samples == NULL || count != AUDIO_TABLE_LEN) return false;
 
     while (pending >= 0) { }
     int spare = 1 - active;
     memcpy(tables[spare], samples, sizeof(tables[spare]));
+    pending_id = id;
     pending = spare;
     return true;
 }
@@ -93,6 +97,10 @@ float audio_get_volume(void) {
     return (float)volume / MAX_SWING;
 }
 
+float audio_get_frequency(void) {
+    // hz = target_inc * SAMPLE_RATE / 2^32
+    return (float)target_inc / (4294967296.0f / SAMPLE_RATE);
+}
 void audio_play(void) {
     playing = true;
 }
@@ -103,4 +111,8 @@ void audio_stop(void) {
 
 bool audio_is_playing(void) {
     return playing;
+}
+
+uint8_t audio_get_wavetable_id(void) {
+    return active_id;
 }
