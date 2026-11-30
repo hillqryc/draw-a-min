@@ -2,15 +2,19 @@
 #include "audio.h"
 #include "hardware/pwm.h"
 #include <math.h>
+#include <string.h>
 
 #define SAMPLE_RATE 20000
 #define WRAP 1023
 #define MID 512 // silence
 #define MAX_SWING 511
+#define GLIDE_SHIFT 8
+#define MAX_FREQ 5000.0f
 
 static uint audio_gpio;
 static volatile bool playing = false;
-static volatile uint32_t phase_inc = 0;
+static volatile uint32_t target_inc = 0;
+static uint32_t cur_inc = 0;
 static uint32_t phase = 0;
 static int32_t  gain  = 0; 
 static repeating_timer_t timer;
@@ -25,7 +29,9 @@ static bool audio_tick(repeating_timer_t *rt) {
         pending = -1;
     }
 
-    phase += phase_inc; // one full trip around is one cycle of wave
+    int32_t diff = (int32_t)(target_inc - cur_inc);
+    cur_inc += diff >> GLIDE_SHIFT;
+    phase += cur_inc;
     
     int32_t target = playing ? volume : 0;
     if (gain < target) gain++; // fade up
@@ -40,7 +46,7 @@ static bool audio_tick(repeating_timer_t *rt) {
 
 void audio_init(uint gpio) {
     for (int i = 0; i < AUDIO_TABLE_LEN; i++) {
-        float angle = 2.0f * 3.14159265f * i / TABLE_LEN;
+        float angle = 2.0f * 3.14159265f * i / AUDIO_TABLE_LEN;
         tables[0][i] = (int16_t)(32767.0f * sinf(angle));
     }
 
@@ -55,13 +61,16 @@ void audio_init(uint gpio) {
     pwm_set_enabled(slice, true);
 
     audio_set_frequency(440.0f);
+    cur_inc = target_inc;
     add_repeating_timer_us(-1000000 / SAMPLE_RATE, audio_tick, NULL, &timer);
 }
 
 // pitch
 void audio_set_frequency(float hz) {
     // clkdiv = f_clk / [f_target * (wrap + 1)]
-    phase_inc = (uint32_t)(hz * (4294967296.0f / SAMPLE_RATE));
+    if (hz < 0.0f) hz = 0.0f;
+    if (hz > MAX_FREQ) hz = MAX_FREQ;
+    target_inc = (uint32_t)(hz * (4294967296.0f / SAMPLE_RATE));
 }
 
 void audio_set_volume(float v) {
