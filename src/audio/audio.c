@@ -6,7 +6,6 @@
 #define SAMPLE_RATE 20000
 #define WRAP 1023
 #define MID 512 // silence
-#define TABLE_LEN 256
 #define MAX_SWING 511
 
 static uint audio_gpio;
@@ -15,17 +14,24 @@ static volatile uint32_t phase_inc = 0;
 static uint32_t phase = 0;
 static int32_t  gain  = 0; 
 static repeating_timer_t timer;
-static int16_t wave_table[TABLE_LEN];
 static volatile int32_t volume = 128;
+static int16_t tables[2][AUDIO_TABLE_LEN];
+static volatile int active  = 0;
+static volatile int pending = -1;
 
 static bool audio_tick(repeating_timer_t *rt) {
+    if (pending >= 0) {
+        active  = pending;
+        pending = -1;
+    }
+
     phase += phase_inc; // one full trip around is one cycle of wave
     
     int32_t target = playing ? volume : 0;
     if (gain < target) gain++; // fade up
     if (gain > target) gain--; // fade dowm
 
-    int32_t sample = wave_table[phase >> 24];
+    int32_t sample = tables[active][phase >> 24];
     uint16_t level = MID + ((sample * gain) >> 15);
 
     pwm_set_gpio_level(audio_gpio, level);
@@ -33,9 +39,9 @@ static bool audio_tick(repeating_timer_t *rt) {
 }
 
 void audio_init(uint gpio) {
-    for (int i = 0; i < TABLE_LEN; i++) {
+    for (int i = 0; i < AUDIO_TABLE_LEN; i++) {
         float angle = 2.0f * 3.14159265f * i / TABLE_LEN;
-        wave_table[i] = (int16_t)(32767.0f * sinf(angle));
+        tables[0][i] = (int16_t)(32767.0f * sinf(angle));
     }
 
     audio_gpio = gpio;
@@ -62,6 +68,16 @@ void audio_set_volume(float v) {
     if (v < 0.0f) v = 0.0f;
     if (v > 1.0f) v = 1.0f;
     volume = (int32_t)(v * MAX_SWING);
+}
+
+bool audio_set_wavetable(const int16_t *samples, int count) {
+    if (samples == NULL || count != AUDIO_TABLE_LEN) return false;
+
+    while (pending >= 0) { }
+    int spare = 1 - active;
+    memcpy(tables[spare], samples, sizeof(tables[spare]));
+    pending = spare;
+    return true;
 }
 
 float audio_get_volume(void) {

@@ -2,6 +2,9 @@
 #define AUDIO_H
 
 #include "pico/types.h"
+#include <stdint.h>
+
+#define AUDIO_TABLE_LEN 256
 
 void audio_init(uint gpio);
 void audio_set_frequency(float hz); 
@@ -10,5 +13,6 @@ void audio_stop(void);
 bool audio_is_playing(void);
 void audio_set_volume(float volume); 
 float audio_get_volume(void);
+bool audio_set_wavetable(const int16_t *samples, int count);
 
 #endif 
