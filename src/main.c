@@ -4,6 +4,7 @@
 int main(void) {
     /*testing pwm stuff*/
     audio_init(15);
+    audio_set_volume(0.10f);
     // "Twinkle Twinkle Little Star" (C4 = 261.63 Hz)
     float notes[] = {
         261.63f, 261.63f, 392.00f, 392.00f, 440.00f, 440.00f, 392.00f,  // C C G G A A G
