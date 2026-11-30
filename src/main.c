@@ -6,9 +6,10 @@
 int main(void) {
     stdio_init_all(); 
 
-    
-    /*-- testing pwm stuff -- */
-    audio_init(15);
+
+    /*---- testing pwm stuff ---- */
+
+    /*audio_init(15);
     audio_set_volume(0.10f);
     
     static int16_t sine[AUDIO_TABLE_LEN], square[AUDIO_TABLE_LEN], saw[AUDIO_TABLE_LEN];
@@ -40,7 +41,10 @@ int main(void) {
             audio_play();
 
             sleep_ms(5);
-            printf("%.2f Hz; shape=%s; playing=%d; maxtick=%lu us\n",
+            printf("%.2f Hz; shape=%s\n",
+                   audio_get_frequency(),
+                   names[audio_get_wavetable_id()]);
+            /*printf("%.2f Hz; shape=%s; playing=%d; maxtick=%lu us\n",
                    audio_get_frequency(),
                    names[audio_get_wavetable_id()],
                    audio_is_playing(),
@@ -56,5 +60,5 @@ int main(void) {
             sleep_ms(40);
         }
         sleep_ms(1500);
-    }
+    }*/
 }
