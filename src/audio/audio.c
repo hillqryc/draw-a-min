@@ -13,14 +13,18 @@ static uint audio_gpio;
 static volatile bool playing = false;
 static volatile uint32_t phase_inc = 0;
 static uint32_t phase = 0;
+static int32_t  gain  = 0; 
 static repeating_timer_t timer;
-static uint16_t sine_table[TABLE_LEN];
+static int16_t wave_table[TABLE_LEN];
 
 static bool audio_tick(repeating_timer_t *rt) {
     phase += phase_inc; // one full trip around is one cycle of wave
-    uint16_t level;
-    if (!playing) level = MID;
-    else level = sine_table[phase >> 24];
+    
+    if (playing  && gain < AMP) gain++; // fade in
+    if (!playing && gain > 0)   gain--; // fade out
+
+    int32_t sample = wave_table[phase >> 24];
+    uint16_t level = MID + ((sample * gain) >> 15);
 
     pwm_set_gpio_level(audio_gpio, level);
     return true; 
@@ -29,9 +33,9 @@ static bool audio_tick(repeating_timer_t *rt) {
 void audio_init(uint gpio) {
     for (int i = 0; i < TABLE_LEN; i++) {
         float angle = 2.0f * 3.14159265f * i / TABLE_LEN;
-        sine_table[i] = (uint16_t)(MID + AMP * sinf(angle));
+        wave_table[i] = (int16_t)(32767.0f * sinf(angle));
     }
-    
+
     audio_gpio = gpio;
     gpio_set_function(gpio, GPIO_FUNC_PWM);
     uint slice = pwm_gpio_to_slice_num(gpio);
