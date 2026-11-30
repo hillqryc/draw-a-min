@@ -1,30 +1,37 @@
 #include "pico/stdlib.h"
 #include "audio.h"
 #include "hardware/pwm.h"
+#include <math.h>
 
 #define SAMPLE_RATE 20000
 #define WRAP 1023
 #define MID 512 // silence
 #define AMP 128 // amplitude 
+#define TABLE_LEN 256
 
 static uint audio_gpio;
 static volatile bool playing = false;
 static volatile uint32_t phase_inc = 0;
 static uint32_t phase = 0;
 static repeating_timer_t timer;
+static uint16_t sine_table[TABLE_LEN];
 
 static bool audio_tick(repeating_timer_t *rt) {
     phase += phase_inc; // one full trip around is one cycle of wave
     uint16_t level;
     if (!playing) level = MID;
-    else if (phase < 0x80000000u) level = MID + AMP;  
-    else level = MID - AMP;
+    else level = sine_table[phase >> 24];
 
     pwm_set_gpio_level(audio_gpio, level);
     return true; 
 }
 
 void audio_init(uint gpio) {
+    for (int i = 0; i < TABLE_LEN; i++) {
+        float angle = 2.0f * 3.14159265f * i / TABLE_LEN;
+        sine_table[i] = (uint16_t)(MID + AMP * sinf(angle));
+    }
+    
     audio_gpio = gpio;
     gpio_set_function(gpio, GPIO_FUNC_PWM);
     uint slice = pwm_gpio_to_slice_num(gpio);
