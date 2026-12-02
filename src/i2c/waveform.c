@@ -50,7 +50,7 @@ int add_waveform_point(uint16_t x, uint16_t y, uint16_t width, uint16_t height){
     }
 
     //mark sample position as filled
-    filled[index = 1];
+    filled[index] = 1;
 
     //regenerate waveform after new point
     waveform_rdy = 0;
@@ -109,4 +109,25 @@ int generate_waveform(void){
     waveform_rdy = 1;
 
     return 0;
+}
+
+int16_t waveform_get_sample(int index){
+    if (index < 0 || index >= AUDIO_TABLE_LEN || waveform_rdy == 0){
+        return 0;
+    }
+
+    return samples[index];
+}
+
+int send_waveform(uint8_t id){
+    //check if waveform generated
+    if (waveform_rdy == 0){
+        return -1;
+    }
+
+    if (audio_set_wavetable(samples, AUDIO_TABLE_LEN, id)){
+        return 0;
+    }
+
+    return -1;
 }
