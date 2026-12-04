@@ -23,7 +23,7 @@
 static uint8_t stop_variable = 0;
 
 //VL53L0X initialization + tuning adapted from //https://github.com/pololu/vl53l0x-arduino
-//Reference SPAD configuration adapted from the Pololu VL53L0X driver
+//Reference SPAD configuration adapted from the Pololu VL53L0X driver (kept sensor-specific reg seq)
 
 //////////////////////////////////////////////////////////////////////////////
 
