@@ -26,14 +26,15 @@
 #define WAVE_SMOOTH_PASSES 4
 #define TEMPO_MIN 0.65f
 #define TEMPO_MAX 1.8f
-#define TEMPO_SPEED_MAX 500.0f // mm/s
-#define TEMPO_DEADBAND 35.0f // mm/s
+#define TEMPO_SPEED_MAX 500.0f //mm/s
+#define TEMPO_DEADBAND 35.0f //mm/s
 #define TEMPO_ALPHA 0.22f
 
+//store the active waveform
 static int16_t g_wave[AUDIO_TABLE_LEN];
 static bool playing = false;
 
-// C major scale
+//c major scale
 static const float notes[] = {
     261.63f, 293.66f, 329.63f, 349.23f,
     392.00f, 440.00f, 493.88f, 523.25f
@@ -43,24 +44,25 @@ static const char names[][3] = {
     "C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"
 };
 
-// generate default sine waveform
+//generate default sine waveform
 static void make_sine(void){
     for (int i = 0; i < AUDIO_TABLE_LEN; i++){
         g_wave[i] = (int16_t)(32767.0f * sinf(6.2831853f * i / AUDIO_TABLE_LEN));
     }
 }
 
-// SD card uses the same SPI bus as the TFT
+//sD card uses the same SPI bus as the TFT
 static FATFS sd_fs[1];
 static bool sd_ready = false;
 
+//deselect SD and restore display SPI settings
 static void restore_tft_spi(void){
     gpio_put(SD_PIN_CS, 1);
     spi_set_format(TFT_SPI_INST, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     spi_set_baudrate(TFT_SPI_INST, TFT_SPI_BAUD);
 }
 
-// mount SD card
+//mount SD card
 static void init_sd(void){
     gpio_put(TFT_PIN_CS, 1);
     FRESULT result = f_mount(sd_fs, "0:", 1);
@@ -69,7 +71,7 @@ static void init_sd(void){
     restore_tft_spi();
 }
 
-// save to a new file without overwriting older drawings
+//save to a new file without overwriting older drawings
 void app_save(void){
     if (!sd_ready){
         snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", "SD NOT READY");
@@ -83,6 +85,7 @@ void app_save(void){
     UINT written[1] = {0};
     char path[24];
     bool ok = false;
+    //find the first unused filename
     for (int i = 1; i <= 9999; i++){
         snprintf(path, sizeof(path), "0:/WAVE%04d.BIN", i);
         FRESULT result = f_open(file, path, FA_WRITE | FA_CREATE_NEW);
@@ -90,6 +93,7 @@ void app_save(void){
         if (result != FR_OK) break;
         result = f_write(file, g_wave, sizeof(g_wave), written);
         FRESULT closed = f_close(file);
+        //check that the entire waveform was written
         ok = result == FR_OK && closed == FR_OK && written[0] == sizeof(g_wave);
         if (!ok) f_unlink(path);
         break;
@@ -99,6 +103,7 @@ void app_save(void){
     ui_set_sd_status();
     if (ok){
         printf("Saved: %s\n", path);
+        //remove the drive prefix from the displayed filename
         for (int i = 0; i < 21; i++){
             ui_filename[i] = path[i + 3];
             if (ui_filename[i] == '\0') break;
@@ -108,7 +113,7 @@ void app_save(void){
     }
 }
 
-// find saved waveforms, including the original WAVE.BIN
+//find saved waveforms, including the original WAVE.BIN
 void app_scan(void){
     int count = 0;
     DIR dir[1];
@@ -121,11 +126,13 @@ void app_scan(void){
             while (count < 100){
                 result = f_readdir(dir, info);
                 if (result != FR_OK || !info[0].fname[0]) break;
+                //skip directories and files with the wrong size
                 if ((info[0].fattrib & AM_DIR) || info[0].fsize != sizeof(g_wave)) continue;
                 if (!strcmp(info[0].fname, "WAVE.BIN")) ui_library[count++] = 0;
                 else if (strlen(info[0].fname) == 12 && !strncmp(info[0].fname, "WAVE", 4) && !strcmp(info[0].fname + 8, ".BIN")){
                     int number = 0;
                     bool valid = true;
+                    //extract the waveform number from the filename
                     for (int j = 4; j < 8; j++){
                         char c = info[0].fname[j];
                         if (c < '0' || c > '9') valid = false;
@@ -138,6 +145,7 @@ void app_scan(void){
         }
         restore_tft_spi();
     }
+    //sort saved waveform numbers
     for (int i = 1; i < count; i++){
         int n = ui_library[i], j = i;
         while (j > 0 && ui_library[j-1] > n){ ui_library[j] = ui_library[j-1]; j--; }
@@ -148,7 +156,7 @@ void app_scan(void){
     ui_set_sd_status();
 }
 
-// read a preview without changing the active audio waveform
+//read a preview without changing the active audio waveform
 bool app_preview(int number){
     if (!sd_ready) return false;
     char path[24];
@@ -168,7 +176,7 @@ bool app_preview(int number){
     return ok;
 }
 
-// delete selected waveform from SD card
+//delete selected waveform from SD card
 bool app_remove(int number){
     if (!sd_ready) return false;
     char path[24];
@@ -183,8 +191,8 @@ bool app_remove(int number){
     return result == FR_OK;
 }
 
-// compare waveform points with normalized standard shapes
-// compare the drawn shape over different periods and phases
+//compare waveform points with normalized standard shapes
+//compare the drawn shape over different periods and phases
 static void classify_waveform(const int16_t samples[], int first, int count){
     const char names[][7] = {"SINE", "SQUARE", "TRIANG", "SAW"};
     const int N = 64;
@@ -192,7 +200,7 @@ static void classify_waveform(const int16_t samples[], int first, int count){
     float y[N], ref[N];
     float mean = 0.0f, energy = 0.0f;
     if (count < 2) return;
-    // resample only the actual drawn interval
+    //resample only the actual drawn interval
     for (int i = 0; i < N; i++){
         float pos = (float)i * (count - 1) / (N - 1);
         int k = (int)pos;
@@ -200,18 +208,20 @@ static void classify_waveform(const int16_t samples[], int first, int count){
         y[i] = samples[first + k] + (pos - k) * (samples[first + next] - samples[first + k]);
         mean += y[i];
     }
+    //remove DC offset before comparing shapes
     mean /= N;
     for (int i = 0; i < N; i++){
         y[i] -= mean;
         energy += y[i] * y[i];
     }
+    //check for a nearly flat waveform
     if (energy / N < 1000.0f * 1000.0f){
         snprintf(ui_wave_name, sizeof(ui_wave_name), "%s", "FLAT");
         ui_set_waveform_name();
         return;
     }
     float scores[4] = {2, 2, 2, 2};
-    // fit partial cycles and multiple cycles, not just one period
+    //fit partial cycles and multiple cycles, not just one period
     for (int step = 0; step <= 30; step++){
         float cycles = 0.5f + 0.125f * step;
         for (int phase = 0; phase < PHASES; phase++){
@@ -234,24 +244,26 @@ static void classify_waveform(const int16_t samples[], int first, int count){
                     power += r * r;
                 }
                 if (power < 0.0001f) continue;
+                //calculate normalized fitting error
                 float error = fmaxf(0.0f, 1.0f - cross * cross / (energy * power));
                 if (error < scores[type]) scores[type] = error;
             }
         }
     }
+    //select the shape with the lowest error
     int best = 0;
     for (int i = 0; i < 4; i++){
         printf("%s fit error: %.4f\n", names[i], scores[i]);
         if (scores[i] < scores[best]) best = i;
     }
-    // prefer sine when the sine and triangle fits are nearly tied
+    //prefer sine when the sine and triangle fits are nearly tied
     if (best == 2 && scores[0] <= scores[2] + 0.025f) best = 0;
     snprintf(ui_wave_name, sizeof(ui_wave_name), "%s", names[best]);
     ui_set_waveform_name();
     printf("Closest waveform: %s\n", names[best]);
 }
 
-// load a saved waveform into the audio driver
+//load a saved waveform into the audio driver
 bool app_load(int number){
     if (!sd_ready) return false;
     char path[24];
@@ -286,8 +298,9 @@ bool app_load(int number){
     return true;
 }
 
-// convert touch coordinates into waveform samples
+//convert touch coordinates into waveform samples
 void app_submit_drawing(void){
+    //get the number of points from the UI
     uint16_t n = ui_point_count;
     if (n < 2){
         return;
@@ -296,7 +309,7 @@ void app_submit_drawing(void){
     bool filled[AUDIO_TABLE_LEN] = {false};
     int16_t wave[AUDIO_TABLE_LEN] = {0};
 
-    // map x to sample index and y to amplitude
+    //map x to sample index and y to amplitude
     for (int i = 0; i < n; i++){
         int x = ui_point_x[i];
         int y = ui_point_y[i];
@@ -310,7 +323,7 @@ void app_submit_drawing(void){
         filled[x] = true;
     }
 
-    // find first drawn sample
+    //find first drawn sample
     int first = -1;
     for (int i = 0; i < AUDIO_TABLE_LEN; i++){
         if (filled[i]){
@@ -323,12 +336,12 @@ void app_submit_drawing(void){
         return;
     }
 
-    // fill samples before first point
+    //fill samples before first point
     for (int i = 0; i < first; i++){
         wave[i] = wave[first];
     }
 
-    // interpolate between drawn points
+    //interpolate between drawn points
     int left = first;
     for (int right = first + 1; right < AUDIO_TABLE_LEN; right++){
         if (!filled[right]){
@@ -342,7 +355,7 @@ void app_submit_drawing(void){
         left = right;
     }
 
-    // fill samples after last point
+    //fill samples after last point
     for (int i = left + 1; i < AUDIO_TABLE_LEN; i++){
         wave[i] = wave[left];
     }
@@ -350,7 +363,7 @@ void app_submit_drawing(void){
     int16_t raw[AUDIO_TABLE_LEN];
     for (int i = 0; i < AUDIO_TABLE_LEN; i++) raw[i] = wave[i];
 
-    // smooth the waveform including the wraparound between periods
+    //smooth the waveform including the wraparound between periods
     int16_t temp[AUDIO_TABLE_LEN];
     for (int pass = 0; pass < WAVE_SMOOTH_PASSES; pass++){
         for (int i = 0; i < AUDIO_TABLE_LEN; i++){
@@ -363,7 +376,7 @@ void app_submit_drawing(void){
         }
     }
 
-    // find and remove DC offset
+    //find and remove DC offset
     float mean = 0.0f;
     for (int i = 0; i < AUDIO_TABLE_LEN; i++){
         mean += wave[i];
@@ -381,7 +394,7 @@ void app_submit_drawing(void){
         wave[i] = (int16_t)sample;
     }
 
-    // load and display custom waveform
+    //load and display custom waveform
     if (audio_set_wavetable(wave, AUDIO_TABLE_LEN, 2)){
         for (int i = 0; i < AUDIO_TABLE_LEN; i++){
             g_wave[i] = wave[i];
@@ -401,7 +414,7 @@ void app_submit_drawing(void){
     }
 }
 
-// built-in ode to joy melody
+//built-in ode to joy melody
 static const uint8_t song_notes[] = {
     2,2,3,4,4,3,2,1,0,0,1,2,2,1,1,
     2,2,3,4,4,3,2,1,0,0,1,2,1,0,0
@@ -431,7 +444,7 @@ static float song_envelope = 0.0f;
 static float song_note_ms = 0.0f;
 static float vibrato_phase = 0.0f;
 
-// soft bowed-string tone, with progressively weaker harmonics
+//soft bowed-string tone, with progressively weaker harmonics
 static void make_strings(void){
     for (int i = 0; i < AUDIO_TABLE_LEN; i++){
         float x = 6.2831853f * i / AUDIO_TABLE_LEN;
@@ -450,7 +463,7 @@ static float previous_distance = 0.0f;
 static bool speed_ready = false;
 static absolute_time_t speed_time;
 
-// estimate speed from consecutive valid distance readings
+//estimate speed from consecutive valid distance readings
 static void update_hand_speed(float distance){
     absolute_time_t now = get_absolute_time();
     if (speed_ready){
@@ -468,6 +481,7 @@ static void update_hand_speed(float distance){
     speed_ready = true;
 }
 
+//start song playback with the string waveform
 void app_song_start(void){
     playing = false;
     audio_set_volume(0.0f);
@@ -476,6 +490,7 @@ void app_song_start(void){
         make_strings();
         string_loaded = audio_set_wavetable(string_wave, AUDIO_TABLE_LEN, 1);
     }
+    //reset song playback state
     song_envelope = 0.0f;
     song_note_ms = 0.0f;
     vibrato_phase = 0.0f;
@@ -496,7 +511,7 @@ void app_song_stop(void){
     song_playing = false;
     audio_set_volume(0.0f);
     if (string_loaded){
-        // Restore the user's waveform while the audio timer is still running.
+        //restore the user's waveform while the audio timer is still running.
         if (audio_set_wavetable(g_wave, AUDIO_TABLE_LEN, 1)){
             string_loaded = false;
         } else {
@@ -510,14 +525,17 @@ void app_song_stop(void){
 static void update_song(void){
     if (!song_playing) return;
     absolute_time_t now = get_absolute_time();
+    //convert elapsed time from us to ms
     float elapsed = absolute_time_diff_us(song_tick, now) / 1000.0f;
     song_tick = now;
-    // advance musical time at the current tempo
+    //advance musical time at the current tempo
     song_remaining_ms -= elapsed * song_tempo;
     song_note_ms += elapsed;
+    //advance the 5 Hz vibrato phase
     vibrato_phase += 6.2831853f * 5.0f * elapsed / 1000.0f;
     vibrato_phase = fmodf(vibrato_phase, 6.2831853f);
     if (song_remaining_ms > 0.0f) return;
+    //insert a short gap between notes
     if (song_gap){
         song_gap = false;
         song_remaining_ms += 25.0f;
@@ -529,11 +547,13 @@ static void update_song(void){
         ui_song_finished();
         return;
     }
+    //set note duration in ms
     int duration = 400;
     if (song_index == 12 || song_index == 27) duration = 600;
     if (song_index == 13 || song_index == 28) duration = 200;
     if (song_index == 14 || song_index == 29) duration = 800;
     if (selected_song == 1) duration = jingle_durations[song_index];
+    //get the next note from the selected song
     int note = selected_song == 1 ? jingle_notes[song_index] : song_notes[song_index];
     song_index++;
     float hz = notes[note];
@@ -546,7 +566,7 @@ static void update_song(void){
     song_remaining_ms += duration - 25;
 }
 
-// start playback
+//start playback
 void app_play_start(void){
     playing = true;
     audio_play();
@@ -556,10 +576,10 @@ void app_play_start(void){
     printf("Playback started\n");
 }
 
-// stop playback
+//stop playback
 void app_play_stop(void){
     playing = false;
-    // let the main loop fade out before stopping audio
+    //let the main loop fade out before stopping audio
     ui_set_pitch(0.0f);
     printf("Playback stopped\n");
 }
@@ -569,7 +589,7 @@ int main(void){
     sleep_ms(3000);
     printf("DRAW-A-MIN STARTED\n");
 
-    // initialize ToF sensor
+    //initialize ToF sensor
     init_i2c();
     int result = init_tof();
     bool tof_ok = (result == 0);
@@ -579,7 +599,7 @@ int main(void){
         printf("ToF initialization failed: %d\n", result);
     }
 
-    // initialize audio
+    //initialize audio
     audio_init(15);
     audio_set_volume(0.0f);
     make_sine();
@@ -588,14 +608,14 @@ int main(void){
     }
     audio_set_frequency(440.0f);
 
-    // initialize buttons and display
+    //initialize buttons and display
     buttons_init();
     tft_init();
     tft_set_rotation(1);
     tft_fill_screen(COLOR_BLACK);
     init_sd();
 
-    // initialize touchscreen
+    //initialize touchscreen
     int touch_result = init_touch();
     bool touch_ok = (touch_result == 0);
     if (touch_ok){
@@ -604,7 +624,7 @@ int main(void){
         printf("Touch initialization failed: %d\n", touch_result);
     }
 
-    // initialize UI and display sine waveform
+    //initialize UI and display sine waveform
     ui_init();
     snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", sd_ready ? "SD READY" : "SD NOT READY");
     ui_set_sd_status();
@@ -617,7 +637,7 @@ int main(void){
     ui_set_pitch(0.0f);
     ui_update();
 
-    // initialize timers
+    //initialize timers
     absolute_time_t next_sensor = get_absolute_time();
     absolute_time_t next_touch = get_absolute_time();
     absolute_time_t next_ui = get_absolute_time();
@@ -633,14 +653,14 @@ int main(void){
     const int count = sizeof(notes) / sizeof(notes[0]);
 
     while (true){
-        // check button presses
+        //check button presses
         uint8_t button_events = buttons_poll();
         if (button_events != 0){
             ui_handle_buttons(button_events);
             printf("UI mode: %d\n", ui_mode());
         }
 
-        // read touchscreen every 5 ms
+        //read touchscreen every 5 ms
         if (time_reached(next_touch)){
             if (touch_ok){
                 int status = read_touch();
@@ -658,13 +678,14 @@ int main(void){
 
         update_song();
 
-        // read distance every 20 ms
+        //read distance every 20 ms
         if (time_reached(next_sensor)){
             if (tof_ok && (playing || song_playing)){
                 uint16_t distance = read_distance();
                 if (distance != TOF_INVALID_DISTANCE){
                     float d = filter_distance(distance);
                     if (song_playing) update_hand_speed(d);
+                    //limit distance to the playable range
                     if (d < MIN_DISTANCE){
                         d = MIN_DISTANCE;
                     }
@@ -672,8 +693,10 @@ int main(void){
                         d = MAX_DISTANCE;
                     }
 
+                    //map distance to a position between 0 and 1
                     float position = (MAX_DISTANCE - d) / (MAX_DISTANCE - MIN_DISTANCE);
                     if (!song_playing){
+                        //select the initial note based on hand position
                         if (note_index < 0){
                             note_index = (int)(position * count);
                             if (note_index >= count){
@@ -682,7 +705,7 @@ int main(void){
                             smooth_pitch = notes[note_index];
                         }
 
-                        // prevent note switching near a boundary
+                        //prevent note switching near a boundary
                         while (note_index < count - 1 &&
                                position > (float)(note_index + 1) / count + NOTE_HYSTERESIS){
                             note_index++;
@@ -694,11 +717,12 @@ int main(void){
 
                         target_pitch = notes[note_index];
                     }
+                    //increase volume as the hand moves closer
                     target_volume = MIN_VOLUME + position * (MAX_VOLUME - MIN_VOLUME);
                     last_valid = get_absolute_time();
                     have_distance = true;
 
-                    // limit serial output to avoid slowing the main loop
+                    //limit serial output to avoid slowing the main loop
                     if (time_reached(next_log)){
                         printf("Distance: %u mm; Note: %s; Pitch: %.2f Hz; Volume: %.2f%%\n",
                                (unsigned)distance, song_playing ? "SONG" : names[note_index], audio_get_frequency(), smooth_volume * 100.0f);
@@ -713,8 +737,9 @@ int main(void){
             next_sensor = make_timeout_time_ms(20);
         }
 
-        // smooth audio independently of new sensor readings
+        //smooth audio independently of new sensor readings
         if (time_reached(next_audio)){
+            //mute audio if playback stops or sensor data expires
             if ((!playing && !song_playing) || !tof_ok || !have_distance ||
                 absolute_time_diff_us(last_valid, get_absolute_time()) >= SENSOR_TIMEOUT_MS * 1000){
                 target_volume = 0.0f;
@@ -725,12 +750,13 @@ int main(void){
                 note_index = -1;
             }
 
-            // map hand speed to tempo independently of volume
+            //map hand speed to tempo independently of volume
             if (song_playing){
                 if (!have_distance){
                     speed_ready = false;
                     hand_speed = 0.0f;
                 }
+                //ignore small movements and normalize hand speed
                 float motion = (hand_speed - TEMPO_DEADBAND) /
                                (TEMPO_SPEED_MAX - TEMPO_DEADBAND);
                 if (motion < 0.0f) motion = 0.0f;
@@ -739,10 +765,10 @@ int main(void){
                 song_tempo += TEMPO_ALPHA * (target_tempo - song_tempo);
             }
 
-            // glide between notes
+            //glide between notes
             smooth_pitch += PITCH_ALPHA * (target_pitch - smooth_pitch);
 
-            // fade in and out gradually
+            //fade in and out gradually
             float alpha = VOLUME_ALPHA;
             if (target_volume < smooth_volume){
                 alpha = RELEASE_ALPHA;
@@ -753,12 +779,13 @@ int main(void){
             }
 
             if (song_playing){
-                // Bow-like attack and release, with delayed vibrato.
+                //bow-like attack and release, with delayed vibrato.
                 float envelope_target = song_gap ? 1.0f : 0.0f;
                 if (song_gap && song_remaining_ms < 55.0f)
                     envelope_target = fmaxf(0.0f, song_remaining_ms / 55.0f);
                 song_envelope += (song_gap ? 0.22f : 0.30f) *
                                  (envelope_target - song_envelope);
+                //gradually increase vibrato depth
                 float depth = fminf(song_note_ms / 180.0f, 1.0f) * 0.004f;
                 if (song_hz > 0.0f)
                     audio_set_frequency(song_hz * (1.0f + depth * sinf(vibrato_phase)));
@@ -770,6 +797,7 @@ int main(void){
             if (playing && have_distance && !audio_is_playing()){
                 audio_play();
             }
+            //stop audio once the fade out is complete
             if (!playing && !song_playing && smooth_volume == 0.0f && audio_is_playing()){
                 audio_stop();
             }
@@ -782,7 +810,7 @@ int main(void){
             next_audio = make_timeout_time_ms(10);
         }
 
-        // update display every 25 ms
+        //update display every 25 ms
         if (time_reached(next_ui)){
             ui_update();
             next_ui = make_timeout_time_ms(25);

@@ -1,4 +1,6 @@
+#include <stdio.h>
 #include "pico/stdlib.h"
+#include "hardware/i2c.h"
 #include "i2c_bus.h"
 #include "touch.h"
 
@@ -6,7 +8,7 @@
 
 #define TOUCH_MODE 0x00
 #define TOUCH_STATUS 0x02
-#define TOUCH_X_HIGH 0X03
+#define TOUCH_X_HIGH 0x03
 #define TOUCH_X_LOW 0x04
 #define TOUCH_Y_HIGH 0x05
 #define TOUCH_Y_LOW 0x06
@@ -19,6 +21,75 @@
 
 static uint16_t touch_x = 0;
 static uint16_t touch_y = 0;
+
+//write to touch controller register
+int touch_write(uint8_t reg, uint8_t data){
+    uint8_t buf[2] = {reg, data};
+
+    int result = i2c_write_blocking(
+        TOUCH_I2C, TOUCH_ADDR, buf, 2, false
+    );
+
+    if (result != 2){
+        return -1;
+    }
+
+    return 0;
+}
+
+//read from touch controller registers
+int touch_read(uint8_t reg, uint8_t data[], uint8_t len){
+    int result = i2c_write_blocking(
+        TOUCH_I2C, TOUCH_ADDR, &reg, 1, true
+    );
+
+    if (result != 1){
+        return -1;
+    }
+
+    return i2c_read_blocking(
+        TOUCH_I2C, TOUCH_ADDR, data, len, false
+    );
+}
+
+//initialize touchscreen
+int init_touch(void){
+    sleep_ms(100);
+
+    uint8_t vendor_id;
+    uint8_t chip_id;
+
+    //read vendor and chip IDs
+    if (touch_read(TOUCH_VENDOR_ID, &vendor_id, 1) != 1){
+        return -1;
+    }
+
+    if (touch_read(TOUCH_CHIP_ID, &chip_id, 1) != 1){
+        return -1;
+    }
+
+    printf("Touch vendor ID: 0x%02X\n", vendor_id);
+    printf("Touch chip ID: 0x%02X\n", chip_id);
+
+    //verify vendor ID
+    if (vendor_id != 0x11){
+        return -1;
+    }
+
+    //verify chip ID
+    if (chip_id != 0x06 &&
+        chip_id != 0x36 &&
+        chip_id != 0x64){
+        return -1;
+    }
+
+    //set touch threshold
+    if (touch_write(TOUCH_THRESHOLD, 128) != 0){
+        return -1;
+    }
+
+    return 0;
+}
 
 uint16_t touch_get_x(void){
     return touch_x;
@@ -44,7 +115,7 @@ int read_touch(void){
 
     uint8_t touches = data[0] & 0x0F; //get number of touch points
 
-    //no touch detected 
+    //no touch detected
     if (touches == 0){
         return 0;
     }
@@ -90,8 +161,8 @@ int rotate_touch(uint8_t rotation){
         touch_y = TOUCH_WIDTH - 1 - raw_x;
     }
     else{
-        return -1;  
+        return -1;
     }
-    
+
     return 0;
 }

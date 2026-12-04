@@ -1,11 +1,18 @@
 #ifndef I2C_BUS_H
-#define I2C_BUS)H
+#define I2C_BUS_H
 
 #include "hardware/i2c.h"
 
-#define I2C_SDA 4
-#define I2C_SCL 5
-#define I2C_PORT i2c0
+//tof sensor
+#define TOF_SDA 2
+#define TOF_SCL 3
+#define I2C_PORT i2c1
+
+//touchscreen
+#define TOUCH_SDA 4
+#define TOUCH_SCL 5
+#define TOUCH_I2C i2c0
+
 #define I2C_BAUD 100000
 #define I2C_TIMEOUT 5000
 
