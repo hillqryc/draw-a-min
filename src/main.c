@@ -36,6 +36,21 @@
 static int16_t g_wave[AUDIO_TABLE_LEN];
 static bool playing = false;
 
+//send active waveform to website
+static void print_waveform(void){
+    printf("WAVE,");
+
+    for (int i = 0; i < AUDIO_TABLE_LEN; i++){
+        printf("%d", g_wave[i]);
+
+        if (i < AUDIO_TABLE_LEN - 1){
+            printf(",");
+        }
+    }
+
+    printf("\n");
+}
+
 //c major scale
 static const float notes[] = {
     261.63f, 293.66f, 329.63f, 349.23f,
@@ -65,12 +80,29 @@ static void restore_tft_spi(void){
 }
 
 //mount SD card
+//mount SD card
 static void init_sd(void){
+
+    //deselect TFT
     gpio_put(TFT_PIN_CS, 1);
+
+    //initialize SD chip select
+    gpio_init(SD_PIN_CS);
+    gpio_put(SD_PIN_CS, 1);
+    gpio_set_dir(SD_PIN_CS, GPIO_OUT);
+
+    sleep_ms(100);
+
+    //mount SD card
     FRESULT result = f_mount(sd_fs, "0:", 1);
     sd_ready = (result == FR_OK);
+
     printf("SD mount: %d\n", (int)result);
+
+    //restore display SPI settings
     restore_tft_spi();
+
+    sleep_ms(100);
 }
 
 //save to a new file without overwriting older drawings
@@ -105,6 +137,7 @@ void app_save(void){
     ui_set_sd_status();
     if (ok){
         printf("Saved: %s\n", path);
+        print_waveform();
         //remove the drive prefix from the displayed filename
         for (int i = 0; i < 21; i++){
             ui_filename[i] = path[i + 3];
@@ -297,6 +330,7 @@ bool app_load(int number){
     snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", "LOADED");
     ui_set_sd_status();
     ui_set_wave_saved(true);
+    print_waveform();
     return true;
 }
 
@@ -410,6 +444,7 @@ void app_submit_drawing(void){
         snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", sd_ready ? "SD READY" : "SD NOT READY");
         ui_set_sd_status();
         printf("Custom waveform loaded\n");
+        print_waveform();
         printf("Submitted %u points\n", (unsigned)n);
     } else {
         printf("Waveform loading failed\n");
@@ -633,10 +668,23 @@ int main(void){
     controls_init();
     rgb_led_init();
     vibrato_tick = get_absolute_time();
-    tft_init();
-    tft_set_rotation(1);
-    tft_fill_screen(COLOR_BLACK);
-    init_sd();
+    
+    //deselect SD card before using SPI
+gpio_init(SD_PIN_CS);
+gpio_put(SD_PIN_CS, 1);
+gpio_set_dir(SD_PIN_CS, GPIO_OUT);
+
+//initialize TFT
+tft_init();
+
+//initialize SD card
+init_sd();
+
+//reinitialize TFT after SD communication
+tft_init();
+tft_set_rotation(1);
+tft_fill_screen(COLOR_BLACK);
+
 
     //initialize touchscreen
     int touch_result = init_touch();
@@ -758,6 +806,11 @@ int main(void){
                             printf("Hand speed: %.1f mm/s; Tempo: %.2fx (%.0f BPM)\n",
                                    hand_speed, song_tempo, 150.0f * song_tempo);
                         }
+                        //send physical control values to website
+                        printf("KNOBS,%.3f,%.3f,%.5f\n",
+                            controls_volume(),
+                            controls_vibrato_rate_hz(),
+                            controls_vibrato_depth());
                         next_log = make_timeout_time_ms(200);
                     }
                 }
