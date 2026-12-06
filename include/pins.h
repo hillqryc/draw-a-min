@@ -27,4 +27,16 @@
 #define TOUCH_SCL 5
 #define TOUCH_I2C i2c0
 
+#define KNOBS_ENABLED       1      // set to 0 to run without the knobs (defaults are used)
+#define KNOB_PIN_VIB_DEPTH  40     // ADC0: vibrato depth
+#define KNOB_PIN_VIB_RATE   41     // ADC1: vibrato rate
+#define KNOB_PIN_VOLUME      42     // ADC2: master volume
+
+// RGB LED, one GPIO per colour through a current-limiting resistor.
+#define RGB_PIN_R 25
+#define RGB_PIN_G 26
+#define RGB_PIN_B 27
+#define RGB_ACTIVE_LOW 1           // 1 = common-anode LED (GPIO low turns the colour on)
+
 #endif
+

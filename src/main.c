@@ -7,6 +7,8 @@
 #include "pins.h"
 #include "tft.h"
 #include "buttons.h"
+#include "controls.h"
+#include "rgb_led.h"
 #include "ui.h"
 #include <stdio.h>
 #include <math.h>
@@ -15,9 +17,9 @@
 #include "hardware/spi.h"
 
 #define MIN_DISTANCE 100.0f
-#define MAX_DISTANCE 500.0f
+#define MAX_DISTANCE 800.0f
 #define MIN_VOLUME 0.005f
-#define MAX_VOLUME 0.4f
+#define MAX_VOLUME 1.0f
 #define VOLUME_ALPHA 0.20f
 #define RELEASE_ALPHA 0.14f
 #define PITCH_ALPHA 0.40f
@@ -444,6 +446,24 @@ static float song_envelope = 0.0f;
 static float song_note_ms = 0.0f;
 static float vibrato_phase = 0.0f;
 
+static absolute_time_t vibrato_tick;
+
+//free-play vibrato (Person 4). Uses the same vibrato_phase as the song vibrato.
+//the rate comes from knob 2 (1-10 Hz). While a song plays, update_song() owns the phase.
+static void update_vibrato(void){
+    absolute_time_t now = get_absolute_time();
+    float dt = absolute_time_diff_us(vibrato_tick, now) / 1000000.0f;
+    vibrato_tick = now;
+    if (song_playing) return;
+    vibrato_phase += 6.2831853f * controls_vibrato_rate_hz() * dt;
+    vibrato_phase = fmodf(vibrato_phase, 6.2831853f);
+}
+
+//f(t) = f0 * (1 + d * sin(2*pi*fv*t))
+static float vibrato_apply(float f0, float depth){
+    return f0 * (1.0f + depth * sinf(vibrato_phase));
+}
+
 //soft bowed-string tone, with progressively weaker harmonics
 static void make_strings(void){
     for (int i = 0; i < AUDIO_TABLE_LEN; i++){
@@ -610,6 +630,9 @@ int main(void){
 
     //initialize buttons and display
     buttons_init();
+    controls_init();
+    rgb_led_init();
+    vibrato_tick = get_absolute_time();
     tft_init();
     tft_set_rotation(1);
     tft_fill_screen(COLOR_BLACK);
@@ -618,6 +641,7 @@ int main(void){
     //initialize touchscreen
     int touch_result = init_touch();
     bool touch_ok = (touch_result == 0);
+    rgb_led_set_error(!tof_ok || !touch_ok);
     if (touch_ok){
         printf("Touch: READY\n");
     } else {
@@ -653,6 +677,10 @@ int main(void){
     const int count = sizeof(notes) / sizeof(notes[0]);
 
     while (true){
+
+        controls_update();
+        update_vibrato();
+        rgb_led_update(ui_mode());
         //check button presses
         uint8_t button_events = buttons_poll();
         if (button_events != 0){
@@ -789,10 +817,10 @@ int main(void){
                 float depth = fminf(song_note_ms / 180.0f, 1.0f) * 0.004f;
                 if (song_hz > 0.0f)
                     audio_set_frequency(song_hz * (1.0f + depth * sinf(vibrato_phase)));
-                audio_set_volume(0.85f * smooth_volume * song_envelope);
+                audio_set_volume(0.85f * smooth_volume * song_envelope * controls_volume());   
             } else {
-                audio_set_frequency(smooth_pitch);
-                audio_set_volume(smooth_volume);
+                audio_set_frequency(vibrato_apply(smooth_pitch, controls_vibrato_depth()));
+                audio_set_volume(smooth_volume * controls_volume());
             }
             if (playing && have_distance && !audio_is_playing()){
                 audio_play();
