@@ -191,6 +191,12 @@ void app_scan(void){
     ui_set_sd_status();
 }
 
+static void check_sda(void){
+    printf("SDA: %d, SCL: %d\n",
+           gpio_get(TOUCH_SDA),
+           gpio_get(TOUCH_SCL));
+}
+
 //read a preview without changing the active audio waveform
 bool app_preview(int number){
     if (!sd_ready) return false;
@@ -663,10 +669,16 @@ int main(void){
     }
     audio_set_frequency(440.0f);
 
+    printf("After audio init\n");
+    check_sda();
+
     //initialize buttons and display
     buttons_init();
+    check_sda();
     controls_init();
+    check_sda();
     rgb_led_init();
+    check_sda();
     vibrato_tick = get_absolute_time();
     
     //deselect SD card before using SPI
@@ -676,25 +688,21 @@ gpio_set_dir(SD_PIN_CS, GPIO_OUT);
 
 //initialize TFT
 tft_init();
-
+check_sda();
 //initialize SD card
 init_sd();
+check_sda();
 
 //reinitialize TFT after SD communication
 tft_init();
+check_sda();
 tft_set_rotation(1);
 tft_fill_screen(COLOR_BLACK);
 
 
-    //initialize touchscreen
-    int touch_result = init_touch();
-    bool touch_ok = (touch_result == 0);
+    //temporarily disable touch to test display
+    bool touch_ok = false;
     rgb_led_set_error(!tof_ok || !touch_ok);
-    if (touch_ok){
-        printf("Touch: READY\n");
-    } else {
-        printf("Touch initialization failed: %d\n", touch_result);
-    }
 
     //initialize UI and display sine waveform
     ui_init();

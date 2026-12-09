@@ -26,66 +26,74 @@ static uint16_t touch_y = 0;
 int touch_write(uint8_t reg, uint8_t data){
     uint8_t buf[2] = {reg, data};
 
-    int result = i2c_write_blocking(
-        TOUCH_I2C, TOUCH_ADDR, buf, 2, false
+    int result = i2c_write_timeout_us(
+        TOUCH_I2C, TOUCH_ADDR, buf, 2, false, I2C_TIMEOUT
     );
 
-    if (result != 2){
-        return -1;
-    }
+    if (result != 1){
+    printf("Touch register write failed: %d\n", result);
+    return result < 0 ? result : -1;
+}
 
     return 0;
 }
 
 //read from touch controller registers
 int touch_read(uint8_t reg, uint8_t data[], uint8_t len){
-    int result = i2c_write_blocking(
-        TOUCH_I2C, TOUCH_ADDR, &reg, 1, true
+    int result = i2c_write_timeout_us(
+        TOUCH_I2C, TOUCH_ADDR, &reg, 1, true, I2C_TIMEOUT
     );
 
     if (result != 1){
         return -1;
     }
 
-    return i2c_read_blocking(
-        TOUCH_I2C, TOUCH_ADDR, data, len, false
+    return i2c_read_timeout_us(
+        TOUCH_I2C, TOUCH_ADDR, data, len, false, I2C_TIMEOUT
     );
 }
 
-//initialize touchscreen
 int init_touch(void){
     sleep_ms(100);
 
-    uint8_t vendor_id;
-    uint8_t chip_id;
+    uint8_t vendor_id = 0;
+    uint8_t chip_id = 0;
 
-    //read vendor and chip IDs
-    if (touch_read(TOUCH_VENDOR_ID, &vendor_id, 1) != 1){
-        return -1;
-    }
+    //read vendor ID
+    int result = touch_read(TOUCH_VENDOR_ID, &vendor_id, 1);
+    printf("Vendor read result: %d\n", result);
 
-    if (touch_read(TOUCH_CHIP_ID, &chip_id, 1) != 1){
+    if (result != 1){
         return -1;
     }
 
     printf("Touch vendor ID: 0x%02X\n", vendor_id);
+
+    //read chip ID
+    result = touch_read(TOUCH_CHIP_ID, &chip_id, 1);
+    printf("Chip read result: %d\n", result);
+
+    if (result != 1){
+        return -2;
+    }
+
     printf("Touch chip ID: 0x%02X\n", chip_id);
 
     //verify vendor ID
     if (vendor_id != 0x11){
-        return -1;
+        return -3;
     }
 
     //verify chip ID
     if (chip_id != 0x06 &&
         chip_id != 0x36 &&
         chip_id != 0x64){
-        return -1;
+        return -4;
     }
 
     //set touch threshold
     if (touch_write(TOUCH_THRESHOLD, 128) != 0){
-        return -1;
+        return -5;
     }
 
     return 0;
