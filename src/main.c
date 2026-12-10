@@ -36,21 +36,6 @@
 static int16_t g_wave[AUDIO_TABLE_LEN];
 static bool playing = false;
 
-//send active waveform to website
-static void print_waveform(void){
-    printf("WAVE,");
-
-    for (int i = 0; i < AUDIO_TABLE_LEN; i++){
-        printf("%d", g_wave[i]);
-
-        if (i < AUDIO_TABLE_LEN - 1){
-            printf(",");
-        }
-    }
-
-    printf("\n");
-}
-
 //c major scale
 static const float notes[] = {
     261.63f, 293.66f, 329.63f, 349.23f,
@@ -80,29 +65,12 @@ static void restore_tft_spi(void){
 }
 
 //mount SD card
-//mount SD card
 static void init_sd(void){
-
-    //deselect TFT
     gpio_put(TFT_PIN_CS, 1);
-
-    //initialize SD chip select
-    gpio_init(SD_PIN_CS);
-    gpio_put(SD_PIN_CS, 1);
-    gpio_set_dir(SD_PIN_CS, GPIO_OUT);
-
-    sleep_ms(100);
-
-    //mount SD card
     FRESULT result = f_mount(sd_fs, "0:", 1);
     sd_ready = (result == FR_OK);
-
     printf("SD mount: %d\n", (int)result);
-
-    //restore display SPI settings
     restore_tft_spi();
-
-    sleep_ms(100);
 }
 
 //save to a new file without overwriting older drawings
@@ -137,7 +105,6 @@ void app_save(void){
     ui_set_sd_status();
     if (ok){
         printf("Saved: %s\n", path);
-        print_waveform();
         //remove the drive prefix from the displayed filename
         for (int i = 0; i < 21; i++){
             ui_filename[i] = path[i + 3];
@@ -189,12 +156,6 @@ void app_scan(void){
     ui_set_library(count);
     snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", result == FR_OK ? "SD READY" : "SD READ ERROR");
     ui_set_sd_status();
-}
-
-static void check_sda(void){
-    printf("SDA: %d, SCL: %d\n",
-           gpio_get(TOUCH_SDA),
-           gpio_get(TOUCH_SCL));
 }
 
 //read a preview without changing the active audio waveform
@@ -336,7 +297,6 @@ bool app_load(int number){
     snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", "LOADED");
     ui_set_sd_status();
     ui_set_wave_saved(true);
-    print_waveform();
     return true;
 }
 
@@ -450,7 +410,6 @@ void app_submit_drawing(void){
         snprintf(ui_sd_status, sizeof(ui_sd_status), "%s", sd_ready ? "SD READY" : "SD NOT READY");
         ui_set_sd_status();
         printf("Custom waveform loaded\n");
-        print_waveform();
         printf("Submitted %u points\n", (unsigned)n);
     } else {
         printf("Waveform loading failed\n");
@@ -669,40 +628,25 @@ int main(void){
     }
     audio_set_frequency(440.0f);
 
-    printf("After audio init\n");
-    check_sda();
-
     //initialize buttons and display
     buttons_init();
-    check_sda();
     controls_init();
-    check_sda();
     rgb_led_init();
-    check_sda();
     vibrato_tick = get_absolute_time();
-    
-    //deselect SD card before using SPI
-gpio_init(SD_PIN_CS);
-gpio_put(SD_PIN_CS, 1);
-gpio_set_dir(SD_PIN_CS, GPIO_OUT);
+    tft_init();
+    tft_set_rotation(1);
+    tft_fill_screen(COLOR_BLACK);
+    init_sd();
 
-//initialize TFT
-tft_init();
-check_sda();
-//initialize SD card
-init_sd();
-check_sda();
-
-//reinitialize TFT after SD communication
-tft_init();
-check_sda();
-tft_set_rotation(1);
-tft_fill_screen(COLOR_BLACK);
-
-
-    //temporarily disable touch to test display
-    bool touch_ok = false;
+    //initialize touchscreen
+    int touch_result = init_touch();
+    bool touch_ok = (touch_result == 0);
     rgb_led_set_error(!tof_ok || !touch_ok);
+    if (touch_ok){
+        printf("Touch: READY\n");
+    } else {
+        printf("Touch initialization failed: %d\n", touch_result);
+    }
 
     //initialize UI and display sine waveform
     ui_init();
@@ -814,11 +758,6 @@ tft_fill_screen(COLOR_BLACK);
                             printf("Hand speed: %.1f mm/s; Tempo: %.2fx (%.0f BPM)\n",
                                    hand_speed, song_tempo, 150.0f * song_tempo);
                         }
-                        //send physical control values to website
-                        printf("KNOBS,%.3f,%.3f,%.5f\n",
-                            controls_volume(),
-                            controls_vibrato_rate_hz(),
-                            controls_vibrato_depth());
                         next_log = make_timeout_time_ms(200);
                     }
                 }

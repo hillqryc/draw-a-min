@@ -30,7 +30,7 @@ int touch_write(uint8_t reg, uint8_t data){
         TOUCH_I2C, TOUCH_ADDR, buf, 2, false, I2C_TIMEOUT
     );
 
-    if (result != 1){
+    if (result != 2){
     printf("Touch register write failed: %d\n", result);
     return result < 0 ? result : -1;
 }
