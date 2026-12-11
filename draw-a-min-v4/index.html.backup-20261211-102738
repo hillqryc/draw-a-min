@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draw-A-Min</title>
+<style>
+:root{--bg:#f3efe6;--paper:#fffdf8;--ink:#23211d;--muted:#7a746a;--line:#d9d2c3;--accent:#c4532d;--blue:#2f5d8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 40px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:12px}
+h1{font:700 30px/1 Georgia,"Times New Roman",serif;margin:0}
+header p{margin:6px 0 0;color:var(--muted);font-size:13px}
+h2{font-size:14px;font-weight:600;margin:0 0 10px}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spread{justify-content:space-between}
+button,select,input{font:inherit}
+button,select{background:var(--paper);color:var(--ink);border:1px solid #b9b1a0;border-radius:4px;padding:6px 12px;cursor:pointer}
+button:hover{background:#efe9dc}
+button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button.primary:hover{background:#3b3832}
+button:disabled{opacity:.4;cursor:default}
+#status{font-size:13px;color:var(--muted);margin-right:6px}
+nav{display:flex;gap:4px;margin:18px 0 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{border:1px solid transparent;border-bottom:0;border-radius:4px 4px 0 0;background:none;color:var(--muted);margin-bottom:-1px;padding:8px 14px}
+nav button:hover{background:none;color:var(--ink)}
+nav button.active{background:var(--paper);border-color:var(--line);color:var(--ink);font-weight:600}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-bottom:14px}
+.readout{display:grid;grid-template-columns:repeat(4,1fr);background:var(--paper);border:1px solid var(--line);border-radius:4px;margin-bottom:14px}
+.readout>div{padding:12px 16px;border-left:1px solid var(--line)}
+.readout>div:first-child{border-left:0}
+.label{font-size:12px;color:var(--muted)}
+.value{font:600 28px/1.2 ui-monospace,Menlo,Consolas,monospace;margin:4px 0}
+small,.muted{color:var(--muted);font-size:12.5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.two .panel{margin-bottom:0}
+canvas{display:block;width:100%;height:180px;touch-action:none}
+progress{width:100%;height:6px;accent-color:var(--accent)}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+details[open] summary{margin-bottom:10px}
+pre{height:180px;overflow:auto;white-space:pre-wrap;font-size:12px;background:var(--ink);color:#d8d3c4;padding:10px;margin:8px 0 0;border-radius:3px}
+label{display:inline-flex;gap:8px;align-items:center}
+#wave{height:240px;background:#faf7f0;border:1px dashed var(--line);margin-top:12px}
+#game{height:320px;margin-top:8px}
+.gameStats{display:flex;gap:28px;margin:12px 0;font-family:ui-monospace,Menlo,monospace}
+.gameStats b{color:var(--accent)}
+.target{font:600 26px ui-monospace,Menlo,monospace;margin:10px 0 4px}
+.knobs{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:8px}
+.knob{width:100px;text-align:center;font-size:13px}
+.dial{width:56px;height:56px;border:2px solid var(--ink);border-radius:50%;margin:8px auto;position:relative;background:var(--paper)}
+.dial:before{content:'';position:absolute;left:25px;top:4px;width:2px;height:16px;background:var(--accent);transform-origin:1px 22px;transform:rotate(var(--angle,-135deg))}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:8px}
+.gallery article{border:1px solid var(--line);padding:10px;font-size:13px}
+.gallery canvas{height:70px;margin:6px 0}
+.gallery button{padding:3px 9px;font-size:12px;margin-right:4px}
+footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid var(--line);padding-top:10px}
+.hidden{display:none!important}
+@media(max-width:700px){
+  main{padding:18px 14px}
+  .readout{grid-template-columns:1fr 1fr}
+  .readout>div:nth-child(3){border-left:0}
+  .readout>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .two{grid-template-columns:1fr}
+}
+
+/* The visitors only need Play and Gesture Hero. All hidden elements remain to
+   keep existing non-game JavaScript and optional serial integrations intact. */
+nav button[data-tab="lab"],nav button[data-tab="recordings"]{display:none!important}
+#lab,#recordings{display:none!important}
+:root{--bg:#f5f0e8;--paper:#fffdf8;--ink:#25332b;--muted:#777269;--line:#d9d0c1;--accent:#b95f3e;--blue:#527a69}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1260px;padding:34px clamp(18px,4vw,56px)}
+header{border-color:var(--line);padding-bottom:22px}h1{font-size:43px;letter-spacing:-.05em;color:#28372e}
+nav{border-color:var(--line);margin:20px 0 28px}nav button{border:0!important;border-radius:0!important;padding:13px 18px!important;margin-bottom:0!important}
+nav button.active{border-bottom:3px solid var(--accent)!important;background:none!important;color:var(--ink)}
+button,select{border-radius:8px;padding:9px 13px;min-height:40px}
+button.primary{background:#293f33;border-color:#293f33;color:white}button.primary:hover{background:#3c5647}
+.panel,.readout{border-radius:12px;box-shadow:0 7px 22px rgba(38,45,33,.04)}
+.readout{overflow:hidden}.readout>div:first-child{background:#304338;color:#fff4e8}.readout>div:first-child .label,.readout>div:first-child small{color:#e4dacf}
+.readout>div:first-child .value{color:#efb286;font-family:Georgia,serif;font-size:44px}
+.eyebrow,.hero-meta{font-size:10px;letter-spacing:.18em;font-weight:800;color:var(--accent)}
+.hero-heading{display:flex;justify-content:space-between;align-items:end;gap:22px;margin:0 0 25px;flex-wrap:wrap}
+.hero-heading h2{font:600 clamp(40px,5.1vw,73px)/1.05 Georgia,serif;letter-spacing:-.06em;margin:5px 0 8px}
+.hero-period{color:var(--accent)}.hero-subtitle{font-size:16px;color:var(--muted);margin:0}
+.hero-controls{display:flex;flex-direction:column;gap:6px}.hero-controls label{font-size:10px;font-weight:750;letter-spacing:.11em;color:var(--muted)}
+.hero-tutorial{display:grid;grid-template-columns:auto auto 1fr auto;gap:22px;align-items:center;background:#ece2d3;border:1px solid #ded0bf;border-radius:16px;padding:24px;margin:0 0 18px}
+.tutorial-count{align-self:start;color:#a18a77;font:700 11px ui-monospace,Menlo,monospace;white-space:nowrap}
+.tutorial-icon{background:#f8f1e7;color:#b95f3e;font:400 58px/1 Georgia,serif;width:75px;height:75px;border-radius:50%;display:grid;place-items:center}
+.hero-tutorial h3{font:600 clamp(22px,2.5vw,33px)/1.15 Georgia,serif;letter-spacing:-.035em;margin:7px 0 6px}
+.hero-tutorial p{margin:0;color:#6a6257;max-width:500px;font-size:13px}
+.tutorial-aside{border-left:1px solid #cfbdab;padding-left:20px;max-width:220px;display:flex;flex-direction:column;gap:6px}
+.tutorial-aside strong{font:800 10px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#466352}
+.tutorial-aside span{font-size:12px;color:#635c52}
+.hero-board{background:#293e33;color:#fcf4e7;border-radius:17px;padding:27px 28px 24px;box-shadow:0 18px 37px rgba(35,49,36,.13)}
+.hero-board-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hero-board .hero-meta{color:#b7d0bf}.hero-board #target{font:600 clamp(27px,3vw,41px)/1.2 Georgia,serif;letter-spacing:-.04em;margin-top:7px}
+.hero-stage{border:1px solid #7c9481;color:#d3dfd1;border-radius:30px;padding:8px 15px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.1em}
+.hero-board .gameStats{display:flex;gap:22px;flex-wrap:wrap;border-bottom:1px solid #54705d;padding:18px 0;margin:0}
+.hero-board .gameStats span{color:#ced7ca;font-size:12px}.hero-board .gameStats b{font-size:15px;color:#f1b48a}
+#heroSpeed{margin-left:auto;letter-spacing:.05em}
+.hero-board #game{height:320px;margin-top:12px;border-radius:10px;background:#344b3e}
+.hero-feedback{min-height:25px;margin:12px 0 16px;color:#f2c9a9;font:600 15px/1.5 Georgia,serif}
+.hero-actions{display:flex;align-items:center;gap:11px;flex-wrap:wrap}.hero-actions .primary{background:#f0b184;border-color:#f0b184;color:#27362a}.hero-actions .primary:hover{background:#f6c59f}
+.hero-actions button:not(.primary){background:transparent;color:#e5dfd4;border-color:#829488}.hero-actions small{margin-left:auto;color:#d0d7c9}
+@media(max-width:800px){.hero-tutorial{grid-template-columns:auto 1fr;gap:12px}.tutorial-count{grid-column:1/-1}.tutorial-aside{grid-column:1/-1;max-width:none;border:0;border-top:1px solid #cfbdab;padding:12px 0 0}.hero-controls{width:100%}.hero-board{padding:20px 16px}.hero-board #game{height:270px}}
+@media(max-width:600px){main{padding:18px 14px}.readout{grid-template-columns:1fr 1fr}.readout>div:nth-child(3){border-left:0;border-top:1px solid var(--line)}.readout>div:nth-child(4){border-top:1px solid var(--line)}.two{grid-template-columns:1fr}.hero-heading h2{font-size:48px}}
+
+</style>
+<link rel="stylesheet" href="studio.css">
+<!-- match-melody-song-update-v1 -->
+</head>
+<body>
+<main>
+<header>
+  <div class="brand-lockup">
+    <div class="brand-mark" aria-hidden="true"></div>
+    <div>
+      <div class="brand-eyebrow">An instrument you draw &amp; play</div>
+      <h1>Draw-A-Min</h1>
+      <p>RP2350 / hand-tracked sound / custom waveforms</p>
+    </div>
+  </div>
+  <div class="bar">
+    <span id="status">Disconnected</span>
+    <button id="connect" class="primary">Connect board</button>
+    <button id="demo">Demo mode</button>
+  </div>
+</header>
+
+<nav aria-label="Instrument sections">
+  <button class="active" data-tab="live"><span>01</span> Play</button>
+  <button data-tab="lab"><span>02</span> Waveforms</button>
+  <button data-tab="recordings"><span>03</span> Recordings</button>
+  <button data-tab="challenge">See How You Do</button>
+</nav>
+
+<section id="live">
+  <div class="section-head"><div><div class="section-kicker">Live instrument</div><h2>Play by feel.</h2></div><div class="section-note">Move your hand over the distance sensor to change pitch and volume. Draw a waveform on the TFT to change the sound itself.</div></div>
+  <div class="readout" aria-label="Live instrument readings">
+    <div><div class="label">Note</div><div class="value" id="note">—</div><small id="hz">— Hz</small></div>
+    <div><div class="label">Distance (mm)</div><div class="value" id="distance">—</div><small>playable 100–600</small></div>
+    <div><div class="label">Volume</div><div class="value" id="volume">—</div><progress id="volbar" max="100" value="0"></progress></div>
+    <div><div class="label">Waveform</div><div class="value" id="shape">—</div><small id="playMode">waiting for data</small></div>
+  </div>
+
+  <div class="two">
+    <div class="panel"><h2>Pitch (Hz)</h2><canvas id="pitchChart"></canvas></div>
+    <div class="panel"><h2>Hand distance (mm)</h2><canvas id="distanceChart"></canvas></div>
+  </div>
+
+  <div class="two">
+    <div class="panel"><h2>Hand position / distance</h2><canvas id="hand"></canvas></div>
+    <div class="panel">
+      <h2>Song tempo</h2>
+      <div class="value" id="tempo">— BPM</div>
+      <small id="speed">— mm/s</small>
+      <canvas id="tempoChart"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Physical controls</h2>
+    <div class="knobs" id="knobs"></div>
+    <small id="knobStatus">No knob readings yet</small>
+  </div>
+
+  <details class="panel">
+    <summary>Serial log</summary>
+    <div class="bar spread"><small>115200 baud, read only</small><button id="clear">Clear</button></div>
+    <pre id="terminal"></pre>
+  </details>
+</section>
+
+<section id="lab" class="hidden">
+  <div class="section-head"><div><div class="section-kicker">Sound design</div><h2>Make a sound your own.</h2></div><div class="section-note">Draw one cycle, listen in the browser, and study the harmonic content. Board waveform saves arrive over serial.</div></div>
+  <div class="panel">
+    <h2>Saved sound library</h2>
+    <div id="gallery" class="gallery"></div>
+    <small>These come from WAVE messages over serial, so it's not everything on the SD card.</small>
+  </div>
+
+  <div class="panel">
+    <h2>Draw a waveform</h2>
+    <p class="muted">Click and drag to draw one cycle, or start from a preset. The preview plays in your browser only and doesn't change anything on the board.</p>
+    <div class="bar spread">
+      <div id="presets" class="bar">
+        <button data-wave="sine">Sine</button>
+        <button data-wave="square">Square</button>
+        <button data-wave="triangle">Triangle</button>
+        <button data-wave="saw">Saw</button>
+      </div>
+      <label>Pitch <input id="labHz" type="range" min="110" max="880" value="440"><span id="labHzText">440 Hz</span></label>
+      <button id="preview" class="primary">Play preview</button>
+    </div>
+    <canvas id="wave"></canvas>
+  </div>
+
+  <div class="two">
+    <div class="panel"><h2>Harmonics</h2><canvas id="fft"></canvas><small>First 16 harmonics, scaled to the biggest one</small></div>
+    <div class="panel"><h2>Stats</h2><div id="stats"></div><small>Calculated from the drawn waveform above, not from the board's audio.</small></div>
+  </div>
+</section>
+
+<section id="recordings" class="hidden">
+  <div class="section-head"><div><div class="section-kicker">Performance archive</div><h2>Keep the good takes.</h2></div><div class="section-note">Record live sensor readings, replay a session, or export the measurements for analysis.</div></div>
+  <div class="panel">
+    <h2>Recorder</h2>
+    <p class="muted">Records the serial readings with timestamps. You can replay them on the Play tab or save them as a CSV.</p>
+    <div class="bar">
+      <button id="record" class="primary">Start recording</button>
+      <button id="replay">Replay</button>
+      <button id="export">Export CSV</button>
+    </div>
+    <div class="value" id="recCount">0 samples</div>
+    <small id="recStats"></small>
+  </div>
+</section>
+
+<section id="challenge" class="hidden">
+  <div class="hero-heading">
+    <div><div class="eyebrow">A LITTLE CHALLENGE</div><h2>Match the Melody<span class="hero-period">.</span></h2>
+      <p class="hero-subtitle">Move your hand to the right and try to match the note.</p></div>
+    <div class="hero-controls">
+      <label for="song">CHOOSE A SONG</label>
+      <select id="song"><option>Ode to Joy</option><option>Twinkle Twinkle</option><option>Jingle Bells</option><option>Mary Had a Little Lamb</option><option>Frere Jacques</option><option>Hot Cross Buns</option><option>London Bridge</option><option>Row Row Row Your Boat</option></select>
+      <select id="difficulty" class="hidden"><option value="practice">Practice</option></select>
+    </div>
+  </div>
+  <div class="hero-tutorial" id="heroTutorial">
+    <div class="tutorial-count">01 / 03</div>
+    <div class="tutorial-icon" aria-hidden="true">↕</div>
+    <div><div class="eyebrow">HOW TO PLAY</div>
+      <h3 id="heroInstruction">Move your hand to the right.</h3>
+      <p id="heroHelp">Use your hand to find the highlighted note. Hold PLAY to slow it down.</p></div>
+    <div class="tutorial-aside"><strong>PLAY</strong><span>Tap the button on your instrument to begin.<br>Hold PLAY to slow it down.</span></div>
+  </div>
+  <div class="hero-board">
+    <div class="hero-board-top"><div><span class="hero-meta">CURRENT CHALLENGE</span><div id="target">Tap PLAY to begin</div></div>
+      <div class="hero-stage" id="heroStage">READY</div></div>
+    <div class="gameStats"><span>Notes hit <b id="score">0</b></span><span>Accuracy <b id="accuracy">—</b></span><span>Streak <b id="combo">0</b></span><span id="heroSpeed">PACE · NORMAL</span></div>
+    <canvas id="game" aria-label="Eight-note guide with highlighted target and live hand-controlled note"></canvas>
+    <div class="hero-feedback" id="feedback" aria-live="polite">Move your hand to the right to play.</div>
+    <div class="hero-actions"><button class="primary" id="startGame">Start practice</button><button id="stopGame">Restart</button><small id="best"></small></div>
+  </div>
+</section>
+
+<footer>Draw-A-Min &mdash; RP2350, ToF distance sensor, SPI TFT. The page only reads from the board (115200 baud). The website reads sensor data and never changes the RP2350 GPIO or firmware.</footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const C = {grid:'#e4d9c9', text:'#837668', ink:'#26312b', accent:'#b85f3e', blue:'#527869', lane1:'#fcf8f0', lane2:'#f2eadd', dim:'#c6b7a4'};
+let port, reader, reading = false, demoTimer = null, replayTimer = null, recording = false, records = [], recordStart = 0;
+let history = [], last = null, tempoHistory = [], audio, osc = null;
+const N = 256;
+let wave = Array.from({length:N}, (_, i) => Math.sin(2*Math.PI*i/N));
+let mode = 'idle';
+
+function tab(id){
+  document.querySelectorAll('section').forEach(e => e.classList.toggle('hidden', e.id !== id));
+  document.querySelectorAll('nav button').forEach(e => e.classList.toggle('active', e.dataset.tab === id));
+  requestAnimationFrame(render);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+function log(s){ const t = $('terminal'); t.textContent = (t.textContent + s + '\n').slice(-24000); t.scrollTop = t.scrollHeight; }
+$('clear').onclick = () => $('terminal').textContent = '';
+
+function status(s){ $('status').textContent = s; $('status').dataset.state = /connected/i.test(s) ? 'connected' : /demo|simulation/i.test(s) ? 'demo' : 'disconnected'; }
+function stopDemo(){ clearInterval(demoTimer); demoTimer = null; $('demo').textContent = 'Demo mode'; }
+function stopReplay(){ clearTimeout(replayTimer); replayTimer = null; }
+function resetLive(){
+  history = []; tempoHistory = []; last = null;
+  for (const id of ['note','distance','volume','shape']) $(id).textContent = '—';
+  $('hz').textContent = '— Hz'; $('tempo').textContent = '— BPM'; $('speed').textContent = '— mm/s';
+  $('volbar').value = 0;
+  render();
+}
+
+$('connect').onclick = async () => {
+  if (port){ reading = false; try { await reader?.cancel(); } catch {} return; }
+  if (!navigator.serial){ status('Needs Chrome or Edge (Web Serial)'); return; }
+  stopDemo(); stopReplay();
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    mode = 'hardware'; resetLive(); status('Board connected');
+    $('connect').textContent = 'Disconnect';
+    reading = true; reader = port.readable.getReader();
+    let buffer = '', decoder = new TextDecoder();
+    while (reading){
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream:true});
+      let lines = buffer.split('\n'); buffer = lines.pop();
+      for (const line of lines) parse(line.trim());
+    }
+  } catch(e){ log(String(e)); status('Serial error: ' + e.message); }
+  finally {
+    reading = false;
+    try { reader?.releaseLock(); } catch {}
+    try { await port?.close(); } catch {}
+    reader = null; port = null; mode = 'idle';
+    $('connect').textContent = 'Connect board';
+    if ($('status').textContent === 'Board connected') status('Disconnected');
+  }
+};
+
+function parse(s){
+  log(s); extraParse(s);
+  let m = s.match(/Distance:\s*(\d+)\s*mm;\s*Note:\s*([^;]+);\s*Pitch:\s*([\d.]+)\s*Hz;\s*Volume:\s*([\d.]+)%/i);
+  if (m) sample({distance:+m[1], note:m[2], hz:+m[3], volume:+m[4]});
+  m = s.match(/Hand speed:\s*([\d.]+)\s*mm\/s;\s*Tempo:\s*([\d.]+)x\s*\(([\d.]+)\s*BPM\)/i);
+  if (m){
+    $('speed').textContent = m[1] + ' mm/s'; $('tempo').textContent = m[3] + ' BPM';
+    tempoHistory.push(+m[3]); if (tempoHistory.length > 100) tempoHistory.shift();
+    render();
+  }
+  m = s.match(/Closest waveform:\s*(\w+)/i); if (m) $('shape').textContent = m[1];
+  if (/DRAW-A-MIN STARTED/.test(s)) $('shape').textContent = 'SINE';
+  if (/Playback stopped/.test(s)){
+    $('note').textContent = '—'; $('hz').textContent = '— Hz';
+    $('volume').textContent = '0%'; $('volbar').value = 0;
+  }
+}
+
+function sample(s){
+  gameSample(s);
+  last = s; history.push(s); if (history.length > 100) history.shift();
+  const midi = s.hz > 0 ? Math.round(69 + 12*Math.log2(s.hz/440)) : null;
+  const actual = midi === null ? '—' : nearestNaturalLabel(s.hz);
+  const song = s.note.trim() === 'SONG';
+  $('note').textContent = song ? actual : s.note;
+  $('playMode').textContent = song ? 'song mode' : 'free play';
+  $('hz').textContent = s.hz.toFixed(2) + ' Hz';
+  $('distance').textContent = s.distance;
+  $('volume').textContent = s.volume.toFixed(1) + '%';
+  $('volbar').value = s.volume;
+  if (recording && mode !== 'replay'){ records.push({...s, t:Date.now()-recordStart, source:mode}); recInfo(); }
+  render();
+}
+
+$('demo').onclick = () => {
+  if (port) return status('Disconnect the board first');
+  if (demoTimer){ stopDemo(); mode = 'idle'; status('Demo stopped'); return; }
+  stopReplay(); resetLive(); mode = 'demo'; status('Demo (fake data)');
+  $('demo').textContent = 'Stop demo'; $('shape').textContent = 'SINE';
+  let t = 0;
+  demoTimer = setInterval(() => {
+    let d = Math.round(450 + 330*Math.sin(t += .09)), p = (800-d)/700;
+    let i = Math.min(7, Math.max(0, Math.floor(p*8))), mid = [60,62,64,65,67,69,71,72][i];
+    sample({distance:d, note:['C4','D4','E4','F4','G4','A4','B4','C5'][i], hz:440*2**((mid-69)/12), volume:p*100});
+  }, 200);
+};
+
+function ctx(id){
+  let c = $(id), r = c.getBoundingClientRect(); if (!r.width) return null;
+  let d = devicePixelRatio || 1; c.width = r.width*d; c.height = r.height*d;
+  let g = c.getContext('2d'); g.scale(d, d); return [g, r.width, r.height];
+}
+
+function graph(id, values, min, max, color){
+  let a = ctx(id); if (!a) return; let [g, w, h] = a;
+  g.font = '11px system-ui';
+  for (let i = 0; i <= 4; i++){
+    let y = 12 + (h-32)*i/4;
+    g.strokeStyle = C.grid; g.lineWidth = 1; g.beginPath(); g.moveTo(42, y); g.lineTo(w-8, y); g.stroke();
+    g.fillStyle = C.text; g.fillText(Math.round(max-(max-min)*i/4), 0, y+4);
+  }
+  g.strokeStyle = color; g.lineWidth = 1.75; g.lineJoin = 'round'; g.beginPath();
+  values.forEach((v, i) => {
+    let x = 42 + (w-50)*i/Math.max(1, values.length-1);
+    let y = 12 + (h-32)*(1-(Math.max(min, Math.min(max, v))-min)/(max-min));
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.stroke();
+}
+
+function render(){
+  let f = history.map(s => s.hz);
+  graph('pitchChart', f, 0, Math.max(600, ...f), C.accent);
+  graph('distanceChart', history.map(s => s.distance), 0, Math.max(800, ...history.map(s => s.distance)), C.blue);
+  graph('tempoChart', tempoHistory, 0, 300, C.accent);
+  let a = ctx('hand');
+  if (a){
+    let [g, w, h] = a;
+    g.fillStyle = C.ink; g.fillRect(12, h/2-18, 26, 36);
+    g.fillStyle = C.accent; g.globalAlpha = .1;
+    g.beginPath(); g.moveTo(38, h/2); g.lineTo(w-110, h/2-30); g.lineTo(w-110, h/2+30); g.closePath(); g.fill();
+    g.globalAlpha = 1;
+    g.font = '11px system-ui'; g.fillStyle = C.text; g.fillText('sensor', 8, h/2+32);
+    if (last){
+      let x = 38 + (w-60)*Math.min(1, last.distance/600);
+      g.strokeStyle = C.accent; g.setLineDash([4,4]); g.beginPath(); g.moveTo(38, h/2); g.lineTo(x, h/2); g.stroke(); g.setLineDash([]);
+      g.fillStyle = C.blue; g.beginPath(); g.arc(x, h/2, 10, 0, Math.PI*2); g.fill();
+      g.fillStyle = C.ink; g.font = '13px ui-monospace,monospace';
+      g.fillText(last.distance + ' mm', Math.min(x-24, w-70), h/2+30);
+    }
+  }
+  drawWave();
+}
+
+function tone(hz){
+  audio ??= new AudioContext(); audio.resume();
+  let o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = hz;
+  g.gain.setValueAtTime(.12, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001, audio.currentTime+.35);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+.36);
+}
+
+function drawWave(){
+  let a = ctx('wave'); if (!a) return; let [g, w, h] = a;
+  g.strokeStyle = C.grid; g.beginPath(); g.moveTo(0, h/2); g.lineTo(w, h/2); g.stroke();
+  g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath();
+  wave.forEach((v, i) => { let x = i*w/(N-1), y = h/2 - v*h*.43; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+  let mags = [];
+  for (let k = 1; k <= 16; k++){
+    let re = 0, im = 0;
+    wave.forEach((v, i) => { re += v*Math.cos(2*Math.PI*k*i/N); im -= v*Math.sin(2*Math.PI*k*i/N); });
+    mags.push(2*Math.hypot(re, im)/N);
+  }
+  let b = ctx('fft');
+  if (b){
+    let [c, W, H] = b, max = Math.max(.00001, ...mags);
+    mags.forEach((v, i) => {
+      let bw = W/16;
+      c.fillStyle = C.blue; c.fillRect(i*bw+3, H-20-v/max*(H-30), Math.max(1, bw-6), v/max*(H-30));
+      c.fillStyle = C.text; c.font = '10px system-ui'; c.fillText(i+1, i*bw+3, H-4);
+    });
+  }
+  $('stats').innerHTML =
+    `<p>RMS: <b>${Math.sqrt(wave.reduce((s,v)=>s+v*v,0)/N).toFixed(3)}</b></p>` +
+    `<p>Peak: <b>${Math.max(...wave.map(Math.abs)).toFixed(3)}</b></p>` +
+    `<p>DC offset: <b>${(wave.reduce((s,v)=>s+v,0)/N).toFixed(3)}</b></p>`;
+}
+
+document.querySelectorAll('[data-wave]').forEach(b => b.onclick = () => {
+  wave = Array.from({length:N}, (_, i) => {
+    let t = i/N;
+    return {sine:Math.sin(2*Math.PI*t), square:t<.5?1:-1, triangle:1-4*Math.abs(t-.5), saw:2*t-1}[b.dataset.wave];
+  });
+  drawWave();
+});
+
+let prev = null;
+function draw(e){
+  let r = $('wave').getBoundingClientRect();
+  let i = Math.max(0, Math.min(N-1, Math.round((e.clientX-r.left)/r.width*(N-1))));
+  let v = Math.max(-1, Math.min(1, (.5-(e.clientY-r.top)/r.height)/.43));
+  if (prev && prev.i !== i){
+    let lo = Math.min(i, prev.i), hi = Math.max(i, prev.i);
+    for (let j = lo; j <= hi; j++) wave[j] = prev.v + (v-prev.v)*(j-prev.i)/(i-prev.i);
+  } else wave[i] = v;
+  prev = {i, v}; drawWave();
+}
+$('wave').onpointerdown = e => { $('wave').setPointerCapture(e.pointerId); prev = null; draw(e); };
+$('wave').onpointermove = e => { if (prev) draw(e); };
+$('wave').onpointerup = $('wave').onpointercancel = () => prev = null;
+$('labHz').oninput = () => $('labHzText').textContent = $('labHz').value + ' Hz';
+$('preview').onclick = () => {
+  if (osc){ osc.stop(); osc = null; $('preview').textContent = 'Play preview'; return; }
+  audio ??= new AudioContext(); audio.resume();
+  let buf = audio.createBuffer(1, N, audio.sampleRate);
+  buf.copyToChannel(Float32Array.from(wave), 0);
+  osc = audio.createBufferSource(); osc.buffer = buf; osc.loop = true;
+  osc.playbackRate.value = +$('labHz').value*N/audio.sampleRate;
+  let gain = audio.createGain(); gain.gain.value = .12;
+  osc.connect(gain).connect(audio.destination); osc.start();
+  $('preview').textContent = 'Stop preview';
+};
+
+function recInfo(){
+  $('recCount').textContent = records.length + ' samples';
+  $('recStats').textContent = records.length
+    ? `${(records.at(-1).t/1000).toFixed(1)} s long, highest pitch ${records.reduce((m,s)=>Math.max(m,s.hz),0).toFixed(1)} Hz`
+    : '';
+}
+$('record').onclick = () => {
+  recording = !recording;
+  if (recording){ records = []; recordStart = Date.now(); recInfo(); }
+  $('record').textContent = recording ? 'Stop recording' : 'Start recording';
+};
+$('export').onclick = () => {
+  if (!records.length) return;
+  let csv = 'time_ms,source,note,pitch_hz,distance_mm,sensor_volume_percent\n' +
+    records.map(s => [s.t, s.source, s.note, s.hz, s.distance, s.volume].join(',')).join('\n');
+  let u = URL.createObjectURL(new Blob([csv], {type:'text/csv'})), a = document.createElement('a');
+  a.href = u; a.download = 'draw-a-min-performance.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+};
+$('replay').onclick = () => {
+  if (!records.length || recording || port) return;
+  stopDemo(); stopReplay(); resetLive(); mode = 'replay'; status('Replaying recording'); tab('live');
+  let i = 0;
+  function step(){
+    sample(records[i]); i++;
+    if (i < records.length) replayTimer = setTimeout(step, Math.max(0, records[i].t-records[i-1].t));
+    else status('Replay finished');
+  }
+  step();
+};
+window.addEventListener('resize', render);
+render();
+
+// C-major natural-note labels only (for display of smoothing transitions).
+function nearestNaturalLabel(hz){
+  if (!(hz > 0)) return '—';
+  const hzValues = [261.63,293.66,329.63,349.23,392.00,440.00,493.88,523.25];
+  const names = ['C4','D4','E4','F4','G4','A4','B4','C5'];
+  let best = 0, error = Infinity;
+  for (let i = 0; i < hzValues.length; i++) {
+    const diff = Math.abs(Math.log2(hz / hzValues[i]));
+    if (diff < error) { error = diff; best = i; }
+  }
+  return names[best];
+}
+
+/* ---- game ---- */
+const scale = [60,62,64,65,67,69,71,72], labels = ['C4','D4','E4','F4','G4','A4','B4','C5'];
+const melodies = {
+  'Ode to Joy':[2,2,3,4,4,3,2,1,0,0,1,2,2,1,1,2,2,3,4,4,3,2,1,0,0,1,2,1,0,0],
+  'Twinkle Twinkle':[0,0,4,4,5,5,4,3,3,2,2,1,1,0,4,4,3,3,2,2,1,4,4,3,3,2,2,1,0,0,4,4,5,5,4,3,3,2,2,1,1,0],
+  'Jingle Bells':[2,2,2,2,2,2,2,4,0,1,2,3,3,3,3,3,2,2,2,2,1,1,2,1,4],
+  'Mary Had a Little Lamb':[2, 1, 0, 1, 2, 2, 2, 1, 1, 1, 2, 4, 4, 2, 1, 0, 1, 2, 2, 2, 2, 1, 1, 2, 1, 0],
+  'Frere Jacques':[0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4, 4, 5, 4, 3, 2, 0, 4, 5, 4, 3, 2, 0, 0, 4, 0, 0, 4, 0],
+  'Hot Cross Buns':[2, 1, 0, 2, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 1, 0],
+  'London Bridge':[4, 5, 4, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 4, 5, 4, 3, 2, 3, 4, 1, 4, 2, 0],
+  'Row Row Row Your Boat':[0, 0, 0, 1, 2, 2, 1, 2, 3, 4, 7, 7, 7, 4, 4, 4, 2, 2, 2, 0, 0, 0, 4, 3, 2, 1, 0]
+};
+let game = null, frame = 0;
+function updateScore(){
+  $('score').textContent = game.score;
+  $('accuracy').textContent = game.i ? Math.round(100*game.hits/game.i) + '%' : '—';
+  $('combo').textContent = game.combo;
+}
+function advance(hit){
+  if (!game) return;
+  game.i++;
+  if (hit){ game.hits++; game.combo++; game.score += 100 + 10*Math.min(game.combo-1, 10); } else game.combo = 0;
+  game.matched = false; game.since = performance.now();
+  $('feedback').textContent = hit ? 'Nice' : 'Missed';
+  updateScore();
+  if (game.i >= game.notes.length){
+    let key = 'dam-best-' + game.song + '-' + game.difficulty;
+    try {
+      let best = Math.max(game.score, +(localStorage.getItem(key) || 0));
+      localStorage.setItem(key, best); $('best').textContent = 'Best: ' + best;
+    } catch {}
+    stopGame('Done: ' + game.score + ' points');
+  }
+}
+function stopGame(msg){ game = null; cancelAnimationFrame(frame); $('target').textContent = msg; }
+$('startGame').onclick = () => {
+  stopGame('Ready');
+  let song = $('song').value, difficulty = $('difficulty').value;
+  game = {song, difficulty, notes:melodies[song], i:0, hits:0, combo:0, score:0, since:performance.now()+3000, matched:false};
+  updateScore(); $('feedback').textContent = 'Get ready'; $('best').textContent = '';
+  frame = requestAnimationFrame(gameLoop);
+};
+$('stopGame').onclick = () => stopGame('Stopped');
+
+function gameLoop(now){
+  if (!game) return;
+  let g = game, elapsed = now - g.since, period = g.difficulty === 'practice' ? 1200 : +g.difficulty;
+  if (elapsed >= 0 && g.difficulty !== 'practice' && elapsed >= period){
+    advance(g.matched); if (!game) return; g = game; elapsed = 0;
+  }
+  let a = ctx('game');
+  if (a){
+    let [c, w, h] = a, bw = w/8;
+    for (let i = 0; i < 8; i++){
+      c.fillStyle = i%2 ? C.lane2 : C.lane1; c.fillRect(i*bw, 0, bw-1, h);
+      c.fillStyle = C.text; c.font = '12px monospace'; c.fillText(labels[i], i*bw+8, h-10);
+    }
+    c.fillStyle = C.accent; c.fillRect(0, h-38, w, 2);
+    for (let j = 0; j < 5 && g.i+j < g.notes.length; j++){
+      let y = h-65 - (j+1-Math.max(0, Math.min(1, elapsed/period)))*(h-65)/4;
+      c.fillStyle = j === 0 ? C.accent : C.dim;
+      c.fillRect(g.notes[g.i+j]*bw+5, y, bw-10, 22);
+    }
+  }
+  $('target').textContent = elapsed < 0 ? 'Starting in ' + Math.ceil(-elapsed/1000) : 'Target: ' + labels[g.notes[g.i]];
+  frame = requestAnimationFrame(gameLoop);
+}
+function gameSample(s){
+  if (!game || mode === 'replay' || (mode === 'demo' && !s.manual) || s.note === 'SONG' || s.volume < 1 || performance.now() < game.since) return;
+  let m = Math.round(69 + 12*Math.log2(s.hz/440));
+  const deviceNaturalNote = String(s.note || '').trim().toUpperCase();
+  const targetNaturalNote = labels[game.notes[game.i]].toUpperCase();
+  const matchedNatural = deviceNaturalNote === targetNaturalNote ||
+    (s.manual === true && m === scale[game.notes[game.i]]);
+  if (matchedNatural){
+    if (game.difficulty === 'practice') advance(true);
+    else { game.matched = true; $('feedback').textContent = 'On it'; }
+  }
+}
+
+
+/* ---- knobs + saved waveforms ---- */
+let collection = [];
+try { collection = JSON.parse(localStorage.getItem('dam-waves') || '[]'); if (!Array.isArray(collection)) collection = []; } catch {}
+let pendingName = '', shape = 'Unknown';
+
+function extraParse(s){
+  let m = s.match(/^KNOBS,([\d.]+),([\d.]+),([\d.]+)$/);
+  if (m){
+    let vals = [+m[1]*100, +m[2], +m[3]*100];
+    $('knobStatus').textContent = 'Live from the board';
+    vals.forEach((v, i) => {
+      let e = $('knob'+i);
+      e.querySelector('.dial').style.setProperty('--angle', (-135 + 270*Math.max(0, Math.min(1, v/[100,10,5][i]))) + 'deg');
+      e.querySelector('b').textContent = v.toFixed(i === 2 ? 2 : 1) + ['%',' Hz','%'][i];
+    });
+  }
+  m = s.match(/^Closest waveform:\s*(\w+)/); if (m) shape = m[1];
+  m = s.match(/^Saved:\s*(.+)/); if (m) pendingName = m[1];
+  if (s.startsWith('WAVE,')){
+    let v = s.slice(5).split(',').map(Number);
+    if (v.length !== 256 || v.some(x => !Number.isFinite(x) || x < -32768 || x > 32767)) return;
+    let name = pendingName || 'Captured ' + new Date().toLocaleTimeString(); pendingName = '';
+    let entry = {name, shape, v:v.map(x => x/32768)};
+    collection = collection.filter(x => x.name !== name);
+    collection.unshift(entry); collection = collection.slice(0, 40);
+    try { localStorage.setItem('dam-waves', JSON.stringify(collection)); } catch {}
+    showGallery();
+  }
+}
+
+function showGallery(){
+  let root = $('gallery'); root.replaceChildren();
+  if (!collection.length){ root.textContent = 'Nothing yet. Save a waveform on the board and it will show up here.'; return; }
+  collection.forEach((entry, i) => {
+    let a = document.createElement('article'), c = document.createElement('canvas'), t = document.createElement('div');
+    let b = document.createElement('button'), del = document.createElement('button');
+    t.textContent = entry.name + ' (' + entry.shape.toLowerCase() + ')';
+    c.width = 240; c.height = 80;
+    let g = c.getContext('2d'); g.strokeStyle = C.accent; g.lineWidth = 1.5; g.beginPath();
+    entry.v.forEach((v, j) => { let x = j*239/255, y = 40 - v*35; j ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    b.textContent = 'Open'; b.onclick = () => { wave = entry.v.slice(); drawWave(); };
+    del.textContent = 'Delete';
+    del.onclick = () => {
+      collection.splice(i, 1);
+      try { localStorage.setItem('dam-waves', JSON.stringify(collection)); } catch {}
+      showGallery();
+    };
+    a.append(t, c, b, del); root.append(a);
+  });
+}
+
+['Volume','Vibrato rate','Vibrato depth'].forEach((n, i) => {
+  let e = document.createElement('div'); e.className = 'knob'; e.id = 'knob'+i;
+  e.innerHTML = '<div>' + n + '</div><div class="dial"></div><b>—</b>';
+  $('knobs').append(e);
+});
+showGallery();
+
+/* Gesture Hero / visitor-first override. No keyboard input or board writes.
+   Hardware PLAY short press starts audio; long hold toggles pace via serial. */
+let heroSlow = false;
+const heroPractice = [0,2,4];
+let heroLastNote = -1;
+let heroGuardMs = 0;
+function heroHelp(step, heading, body) {
+  document.querySelector('.tutorial-count').textContent = step;
+  $('heroInstruction').textContent = heading;
+  $('heroHelp').textContent = body;
+}
+function heroReset() {
+  if (typeof frame !== 'undefined') cancelAnimationFrame(frame);
+  game = null; heroLastNote = -1;
+  $('score').textContent = '0'; $('accuracy').textContent = '—'; $('combo').textContent = '0';
+  $('heroStage').textContent = 'READY'; $('target').textContent = 'Tap PLAY to begin';
+  $('feedback').textContent = 'Move your hand to the right to play.';
+  heroHelp('01 / 03', 'Move your hand to the right.', 'Use your hand to find the highlighted note. Hold PLAY to slow it down.');
+  heroRender();
+}
+function heroBegin() {
+  if (game) cancelAnimationFrame(frame);
+  game = {phase:'practice',notes:heroPractice.slice(),i:0,hits:0,combo:0,score:0,since:performance.now(),matched:false,song:$('song').value};
+  heroGuardMs = performance.now()+450;
+  $('heroStage').textContent = 'PRACTICE';
+  heroHelp('02 / 03','Find the highlighted note.','Move your hand to find the note. You have as much time as you need for the first three notes.');
+  $('feedback').textContent = 'Try reaching C4 first. No timer yet.';
+  heroUpdate(); frame = requestAnimationFrame(heroLoop);
+}
+function heroStartRound() {
+  if (!game) return;
+  const song = $('song').value;
+  const whole = melodies[song] || melodies['Ode to Joy'];
+  game.phase='round'; game.notes=whole.slice(0,12); game.i=0;game.since=performance.now();game.combo=0;game.matched=false;game.song=song;
+  heroGuardMs=performance.now()+450;
+  $('heroStage').textContent='SONG CHALLENGE';
+  heroHelp('03 / 03','You are playing the melody!','Follow each note as it appears. Hold the physical PLAY button to switch between normal and slow pace.');
+  $('feedback').textContent='Nice work! Keep going — you can do this.';
+  heroUpdate();
+}
+function heroUpdate() {
+  if (!game) return;
+  $('score').textContent=String(game.score);
+  $('accuracy').textContent=game.i?Math.round(100*game.hits/game.i)+'%':'—';
+  $('combo').textContent=String(game.combo);
+  $('target').textContent='Find '+labels[game.notes[game.i]];
+  $('heroSpeed').textContent=heroSlow?'PACE · SLOW':'PACE · NORMAL';
+}
+function heroHit() {
+  if (!game) return;
+  game.hits++;game.combo++;game.score+=100;
+  game.i++;game.since=performance.now();heroGuardMs=performance.now()+480;
+  $('feedback').textContent=['You got it!','Exactly right!','That sounds good!','Keep it up!'][game.i%4];
+  if (game.i>=game.notes.length){
+    if (game.phase==='practice') {heroStartRound(); return;}
+    $('feedback').textContent='A full melody — you did it!';
+    $('target').textContent='Great performance!';$('heroStage').textContent='COMPLETE';
+    heroHelp('03 / 03','That was your performance.','Want to go again? Tap PLAY on the instrument or choose Restart.');
+    try {let key='dam-hero-best-'+game.song;let best=Math.max(game.score,+(localStorage.getItem(key)||0));localStorage.setItem(key,best);$('best').textContent='Best score: '+best;}catch{}
+    $('score').textContent=String(game.score);$('accuracy').textContent=Math.round(100*game.hits/game.i)+'%';
+    $('combo').textContent=String(game.combo);
+    game=null;return;
+  }
+  heroUpdate();
+}
+function heroLoop(now) {
+  if (!game) {heroRender();return;}
+  if(game.phase==='round' && now-game.since>=(heroSlow?7000:5000)) {
+    game.combo=0;game.i++;game.since=now;heroGuardMs=now+450;
+    $('feedback').textContent='No worries — follow the next note.';
+    if(game.i>=game.notes.length){
+      $('target').textContent='Song complete!';$('heroStage').textContent='COMPLETE';
+      $('feedback').textContent='Nice try! Tap PLAY and try to beat your score.';
+      game=null;heroRender();return;
+    }
+    heroUpdate();
+  }
+  heroRender();frame=requestAnimationFrame(heroLoop);
+}
+function heroRender() {
+  const a=ctx('game');if(!a)return;
+  const [c,w,h]=a;const gap=7, bw=w/8;
+  c.clearRect(0,0,w,h);
+  const index=game?game.notes[game.i]:-1;
+  for(let i=0;i<8;i++){
+    const x=i*bw+gap/2, y=36, ww=bw-gap;
+    c.fillStyle=i===index?'#efb084':i===heroLastNote?'#638a71':'#405e4c';
+    c.beginPath();c.roundRect(x,y,ww,h-92,8);c.fill();
+    c.fillStyle=i===index?'#263a30':'#d8e2d4';
+    c.font='700 12px ui-monospace,Menlo,monospace';c.textAlign='center';
+    c.fillText(labels[i],i*bw+bw/2,h-30);
+  }
+  c.textAlign='left';c.fillStyle='#d9e7d6';c.font='12px system-ui';
+  c.fillText('LOWER  ←  HAND DISTANCE  →  HIGHER',14,20);
+  if(game&&index>=0){
+    const x=index*bw+bw/2;
+    c.fillStyle='#263a30';c.font='700 27px Georgia,serif';c.textAlign='center';
+    c.fillText('★',x,h/2+12);
+    c.textAlign='left';
+    if(game.phase==='round'){
+      const period=heroSlow?3300:2300;
+      c.fillStyle='#e9b486';c.fillRect(0,h-7,w*Math.max(0,1-(performance.now()-game.since)/period),5);
+    }
+  }
+}
+// Override the original entry points; preserve Web Serial, telemetry and board UI.
+$('startGame').onclick=heroBegin;
+$('stopGame').onclick=heroReset;
+const originalParse=parse;
+parse=function(s){
+  originalParse(s);
+  const speed=s.match(/^GAME_SPEED,(SLOW|NORMAL)\s*$/i);
+  if(speed){heroSlow=speed[1].toUpperCase()==='SLOW';$('heroSpeed').textContent=heroSlow?'PACE · SLOW':'PACE · NORMAL';$('feedback').textContent=heroSlow?'Extra time enabled. Take your time!':'Normal pace enabled.';}
+  if(/^Playback started\s*$/i.test(s)&&!game&&!document.getElementById('challenge').classList.contains('hidden'))heroBegin();
+};
+gameSample=function(s){
+  if(!game || mode!=='hardware' || !s || s.note==='SONG' || s.volume<1 || !(s.hz>0)||performance.now()<heroGuardMs)return;
+  heroLastNote=scale.indexOf(Math.round(69+12*Math.log2(s.hz/440)));
+  if(heroLastNote===game.notes[game.i])heroHit();
+};
+heroReset();
+
+</script>
+<!-- DRAW-A-MIN LOCAL SERIAL BRIDGE -->
+<script>
+/* This page is read-only. server.py is the sole owner of the serial port. */
+(() => {
+  const connectButton = document.getElementById('connect');
+  const demoButton = document.getElementById('demo');
+  if (connectButton) connectButton.hidden = true;
+  if (demoButton) demoButton.hidden = true;
+  // More robust than CSS frameworks with custom button display rules.
+  if (connectButton) connectButton.style.display = 'none';
+  if (demoButton) demoButton.style.display = 'none';
+
+  const indicator = document.getElementById('status');
+  const setIndicator = (message, live) => {
+    if (typeof status === 'function') status(message);
+    else if (indicator) indicator.textContent = message;
+    if (indicator) {
+      indicator.dataset.state = live ? 'connected' : 'disconnected';
+      indicator.setAttribute('aria-live', 'polite');
+    }
+  };
+
+  if (!window.EventSource) {
+    setIndicator('This browser does not support live events', false);
+    return;
+  }
+
+  setIndicator('Connecting to local serial server…', false);
+  const source = new EventSource('/events');
+
+  source.onmessage = event => {
+    let message;
+    try { message = JSON.parse(event.data); } catch { return; }
+    if (message.type === 'status') {
+      const ready = message.value === 'Serial connected';
+      if (ready) {
+        if (typeof stopDemo === 'function') stopDemo();
+        if (typeof stopReplay === 'function') stopReplay();
+        if (typeof mode !== 'undefined') mode = 'hardware';
+        setIndicator('Board connected · live', true);
+      } else {
+        if (typeof mode !== 'undefined') mode = 'idle';
+        setIndicator('Waiting for board…', false);
+      }
+    } else if (message.type === 'line') {
+      if (typeof parse === 'function') parse(String(message.value));
+    }
+  };
+
+  source.onerror = () => {
+    if (typeof mode !== 'undefined') mode = 'idle';
+    setIndicator('Waiting for server · run server.py', false);
+  };
+
+  window.addEventListener('pagehide', () => source.close());
+})();
+</script>
+</body>
+</html>
