@@ -9,8 +9,7 @@
 #define MAX_PITCH 880.0f 
 
 //distance smoothing coefficient
-#define FILTER_ALPHA 0.25f
-
+#define FILTER_ALPHA 0.18f
 float distance_to_pitch(float distance){
     //keep distance to usable range
     if (distance < MIN_DISTANCE){

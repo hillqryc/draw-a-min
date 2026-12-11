@@ -2,7 +2,7 @@
 #include "pins.h"
 #include "pico/stdlib.h"
 
-#define DEBOUNCE_MS 20   // input must be stable this long before it counts
+#define DEBOUNCE_MS 10   // input must be stable this long before it counts
 
 static const uint8_t k_pins[BTN_COUNT] = {BTN_PIN_REC, BTN_PIN_PLAY, BTN_PIN_CLEAR};
 

@@ -28,6 +28,7 @@ static bool touch_held;
 static bool wave_saved;
 static bool save_popup;
 static bool delete_popup;
+static int key_return_mode = MODE_IDLE;
 
 static void draw_delete_popup(void);
 
@@ -36,6 +37,8 @@ static void draw_controls(void);
 static void draw_library(void);
 static void home(void);
 static void draw_songs(void);
+static void draw_key_menu(void);
+static void leave_key_menu(void);
 static void song_screen(void);
 
 static int s_mode = MODE_IDLE;
@@ -127,6 +130,10 @@ int ui_mode(void){
 //handle physical buttons
 void ui_handle_buttons(uint8_t m){
     if (save_popup || delete_popup) return;
+    if (s_mode == MODE_KEY){
+        if (m & BTN_MASK(BTN_CLEAR)) leave_key_menu();
+        return;
+    }
 
     if (s_mode == MODE_SONG){
         if (m & (BTN_MASK(BTN_PLAY) |
@@ -235,6 +242,26 @@ void ui_touch(bool down, int x, int y){
 
                 draw_library();
             }
+        }
+        return;
+    }
+
+    //Handle scale selection without opening new hardware inputs.
+    if (s_mode == MODE_KEY){
+        if (!fresh) return;
+        if ((y < 34 && x >= 260) || (y >= 207 && x >= 76 && x < 244)){
+            leave_key_menu();
+        } else if (y >= 42 && y < 96){
+            if (x < 76) app_key_step(-1);
+            else if (x >= 244) app_key_step(1);
+            else return;
+            draw_key_menu();
+        } else if (y >= 110 && y < 150){
+            app_key_mode(x >= 160);
+            draw_key_menu();
+        } else if (y >= 158 && y < 198){
+            app_key_spelling(x >= 160);
+            draw_key_menu();
         }
         return;
     }
@@ -352,23 +379,27 @@ void ui_touch(bool down, int x, int y){
         return;
     }
 
-    //home screen controls
+    //Home screen has three equal-width buttons: SAVE, LIBRARY, KEY.
     if (fresh && y >= 184 && y < 218){
-        if (x >= 8 && x < 156){
-            if (s_mode == MODE_IDLE && !wave_saved){
-                app_save();
-            }
+        if (x >= 8 && x < 104){
+            if (s_mode == MODE_IDLE && !wave_saved) app_save();
         }
-        else if (x >= 164 && x < 312){
+        else if (x >= 112 && x < 208){
             if (s_mode == MODE_PLAY) app_play_stop();
-            if (s_mode == MODE_DRAW && ui_point_count >= 2){
-                app_submit_drawing();
-            }
+            if (s_mode == MODE_DRAW && ui_point_count >= 2) app_submit_drawing();
             set_mode(MODE_LIBRARY);
             app_scan();
             page = 0;
             selected = library_count ? 0 : -1;
             draw_library();
+        }
+        else if (x >= 216 && x < 312){
+            //Only open from IDLE/PLAY to preserve an unfinished drawing.
+            if (s_mode == MODE_IDLE || s_mode == MODE_PLAY){
+                key_return_mode = s_mode;
+                s_mode = MODE_KEY;
+                draw_key_menu();
+            }
         }
         return;
     }
@@ -442,7 +473,8 @@ void ui_set_waveform_name(void){
 void ui_show_waveform(void){
 
     if (s_mode == MODE_LIBRARY ||
-        s_mode == MODE_SONGS) return;
+        s_mode == MODE_SONGS ||
+        s_mode == MODE_KEY) return;
 
     canvas_clear();
 
@@ -536,7 +568,8 @@ void ui_update(void){
     if (save_popup ||
         delete_popup ||
         s_mode == MODE_LIBRARY ||
-        s_mode == MODE_SONGS) return;
+        s_mode == MODE_SONGS ||
+        s_mode == MODE_KEY) return;
 
     if (s_status_dirty){
         draw_status_bar();
@@ -549,7 +582,8 @@ void ui_update(void){
 
 
     if (hz_int > 0){
-        pitch_note_name(s_hz, note, sizeof(note));
+        if (!app_key_note_label(s_hz, note))
+            pitch_note_name(s_hz, note, sizeof(note));
     }
     else{
         snprintf(note, sizeof(note), "---");
@@ -568,30 +602,22 @@ void ui_update(void){
 
 //draw main screen controls
 static void draw_controls(void){
-    uint16_t blue =
-        s_mode != MODE_IDLE || wave_saved ?
-        RGB565(38,55,71) : RGB565(20,100,180);
-
-    tft_fill_rect(8, 184, 148, 34, blue);
-    tft_fill_rect(164, 184, 148, 34, RGB565(90,50,140));
-
-    tft_draw_text(
-        wave_saved ? 52 : 58,
-        193,
-        wave_saved ? "SAVED" : "SAVE",
-        (wave_saved || s_mode != MODE_IDLE) ?
-        RGB565(132,150,166) : COLOR_WHITE,
-        blue,
-        2
-    );
-
-    tft_draw_text(190, 193, "LIBRARY",
-                  COLOR_WHITE, RGB565(90,50,140), 2);
-
+    uint16_t save_bg = (s_mode != MODE_IDLE || wave_saved) ?
+                       RGB565(45, 60, 70) : RGB565(20, 100, 180);
+    uint16_t lib_bg = RGB565(90, 50, 140);
+    uint16_t key_bg = (s_mode == MODE_DRAW) ?
+                      RGB565(52, 61, 55) : RGB565(54, 109, 79);
+    tft_fill_rect(8, 184, 96, 34, save_bg);
+    tft_fill_rect(112, 184, 96, 34, lib_bg);
+    tft_fill_rect(216, 184, 96, 34, key_bg);
+    tft_draw_text(wave_saved ? 23 : 31, 193, wave_saved ? "SAVED" : "SAVE",
+                  (wave_saved || s_mode != MODE_IDLE) ? COLOR_GRAY : COLOR_WHITE,
+                  save_bg, 2);
+    tft_draw_text(118, 193, "LIBRARY", COLOR_WHITE, lib_bg, 2);
+    tft_draw_text(243, 193, "KEY", s_mode == MODE_DRAW ? COLOR_GRAY : COLOR_WHITE,
+                  key_bg, 2);
     tft_fill_rect(0, 222, 320, 18, COLOR_BLACK);
-
-    tft_draw_text(8, 223, ui_sd_status,
-                  COLOR_WHITE, COLOR_BLACK, 2);
+    tft_draw_text(8, 223, ui_sd_status, COLOR_WHITE, COLOR_BLACK, 2);
 }
 
 void ui_set_sd_status(void){
@@ -697,6 +723,56 @@ static void draw_library(void){
 
     tft_draw_text(8,224,ui_sd_status,
                   COLOR_WHITE,COLOR_BLACK,1);
+}
+
+//TFT key selection screen, 320 x 240, touch only.
+//The same interface works for C major, D minor, F#/Gb major, etc.
+static void draw_key_menu(void){
+    uint16_t bg = RGB565(26, 36, 31);
+    uint16_t tile = RGB565(51, 69, 58);
+    uint16_t selected_color = RGB565(180, 95, 62);
+    char label[16];
+    app_key_label(label);
+    tft_fill_screen(bg);
+    tft_draw_text(16, 10, "CHOOSE KEY", COLOR_WHITE, bg, 2);
+    tft_draw_text(285, 10, "X", COLOR_WHITE, bg, 2);
+
+    tft_fill_rect(8, 42, 64, 54, tile);
+    tft_fill_rect(248, 42, 64, 54, tile);
+    tft_draw_text(32, 58, "<", COLOR_WHITE, tile, 3);
+    tft_draw_text(273, 58, ">", COLOR_WHITE, tile, 3);
+    tft_draw_text(82, 58, label, RGB565(248, 192, 141), bg, 2);
+
+    tft_fill_rect(8, 110, 148, 40,
+                  app_key_is_minor() ? tile : selected_color);
+    tft_fill_rect(164, 110, 148, 40,
+                  app_key_is_minor() ? selected_color : tile);
+    tft_draw_text(43, 121, "MAJOR", COLOR_WHITE,
+                  app_key_is_minor() ? tile : selected_color, 2);
+    tft_draw_text(200, 121, "MINOR", COLOR_WHITE,
+                  app_key_is_minor() ? selected_color : tile, 2);
+
+    tft_fill_rect(8, 158, 148, 40,
+                  app_key_uses_flats() ? tile : selected_color);
+    tft_fill_rect(164, 158, 148, 40,
+                  app_key_uses_flats() ? selected_color : tile);
+    tft_draw_text(43, 169, "SHARP", COLOR_WHITE,
+                  app_key_uses_flats() ? tile : selected_color, 2);
+    tft_draw_text(211, 169, "FLAT", COLOR_WHITE,
+                  app_key_uses_flats() ? selected_color : tile, 2);
+
+    tft_fill_rect(76, 207, 168, 30, RGB565(76, 116, 88));
+    tft_draw_text(135, 213, "DONE", COLOR_WHITE, RGB565(76, 116, 88), 2);
+}
+
+static void leave_key_menu(void){
+    s_mode = key_return_mode;
+    tft_fill_screen(COLOR_BLACK);
+    s_drawn_hz = -2;
+    s_status_dirty = true;
+    ui_show_waveform();
+    draw_controls();
+    ui_update();
 }
 
 //return to home screen

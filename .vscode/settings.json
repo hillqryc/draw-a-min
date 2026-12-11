@@ -223,5 +223,6 @@
   "C_Cpp_Runner.useLinkTimeOptimization": false,
   "C_Cpp_Runner.msvcSecureNoWarnings": false,
   "editor.inlineSuggest.enabled": false,
-  "editor.inlineSuggest.suppressInSnippetMode": true
+  "editor.inlineSuggest.suppressInSnippetMode": true,
+  "cmake.ignoreCMakeListsMissing": true
 }

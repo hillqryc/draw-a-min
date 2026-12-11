@@ -16,35 +16,128 @@
 #include "ff.h"
 #include "hardware/spi.h"
 
-#define MIN_DISTANCE 100.0f
-#define MAX_DISTANCE 800.0f
-#define MIN_VOLUME 0.005f
+#define MIN_DISTANCE 0.0f
+#define MAX_DISTANCE 250.0f
+#define MIN_VOLUME 0.12f
 #define MAX_VOLUME 1.0f
 #define VOLUME_ALPHA 0.20f
 #define RELEASE_ALPHA 0.14f
 #define PITCH_ALPHA 0.40f
-#define NOTE_HYSTERESIS 0.025f
-#define SENSOR_TIMEOUT_MS 250
+#define NOTE_HYSTERESIS 0.055f
+#define SENSOR_TIMEOUT_MS 120
 #define WAVE_SMOOTH_PASSES 4
 #define TEMPO_MIN 0.65f
 #define TEMPO_MAX 1.8f
 #define TEMPO_SPEED_MAX 500.0f //mm/s
-#define TEMPO_DEADBAND 35.0f //mm/s
+#define TEMPO_DEADBAND 20.0f //mm/s
 #define TEMPO_ALPHA 0.22f
 
 //store the active waveform
 static int16_t g_wave[AUDIO_TABLE_LEN];
 static bool playing = false;
 
-//c major scale
-static const float notes[] = {
+//The ToF plays eight degrees of the key selected on the TFT.
+//Default is C major. Changes affect audio notes, not GPIO or I2C settings.
+static float notes[8] = {
     261.63f, 293.66f, 329.63f, 349.23f,
     392.00f, 440.00f, 493.88f, 523.25f
 };
-
-static const char names[][3] = {
+static char names[8][5] = {
     "C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"
 };
+static int key_root = 0;       // 0=C, 1=C#/Db, ... 11=B
+static bool key_minor = false; // false=major, true=natural minor
+static bool key_flats = false; // display enharmonic names using flats
+static const char *sharp_names[12] = {
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
+};
+static const char *flat_names[12] = {
+    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"
+};
+
+static void rebuild_key(void){
+    static const int major[8] = {0, 2, 4, 5, 7, 9, 11, 12};
+    static const int minor[8] = {0, 2, 3, 5, 7, 8, 10, 12};
+    const int *steps = key_minor ? minor : major;
+    const char **spelling = key_flats ? flat_names : sharp_names;
+    for (int i = 0; i < 8; i++){
+        int semitone = key_root + steps[i];
+        int pitch_class = semitone % 12;
+        int octave = 4 + semitone / 12;
+        notes[i] = 261.625565f * powf(2.0f, semitone / 12.0f);
+        snprintf(names[i], sizeof(names[i]), "%s%d", spelling[pitch_class], octave);
+    }
+}
+
+void app_key_step(int delta){
+    key_root = (key_root + delta + 12) % 12;
+    rebuild_key();
+}
+
+void app_key_mode(int minor){
+    key_minor = minor != 0;
+    rebuild_key();
+}
+
+void app_key_spelling(int flats){
+    key_flats = flats != 0;
+    rebuild_key();
+}
+
+int app_key_is_minor(void){ return key_minor; }
+int app_key_uses_flats(void){ return key_flats; }
+void app_key_label(char out[16]){
+    const char *root = (key_flats ? flat_names : sharp_names)[key_root];
+    snprintf(out, 16, "%s %s", root, key_minor ? "MINOR" : "MAJOR");
+}
+
+//Use selected key's actual note names, including flats.
+//If gliding between notes, fall back to the existing pitch-name logic.
+int app_key_note_label(float hz, char out[5]){
+    if (hz <= 0.0f) return 0;
+    int best = -1;
+    float best_error = 1e10f;
+    for (int i = 0; i < 8; i++){
+        float error = fabsf(log2f(hz / notes[i]) * 12.0f);
+        if (error < best_error){
+            best_error = error;
+            best = i;
+        }
+    }
+    if (best >= 0 && best_error <= 0.45f){
+        snprintf(out, 5, "%s", names[best]);
+        return 1;
+    }
+    return 0;
+}
+
+// Require a few consistent, in-range readings before accepting hand distance.
+// This rejects isolated readings; it cannot distinguish a hand from a
+// stationary object inside the same distance range.
+#define HAND_CONFIRM_SAMPLES 2
+#define HAND_STABILITY_MM 100
+
+static int hand_confirm = 0;
+static uint16_t previous_raw_distance = 0;
+
+static bool hand_distance_accepted(uint16_t distance){
+    if (distance == TOF_INVALID_DISTANCE ||
+        (float)distance < MIN_DISTANCE ||
+        (float)distance > MAX_DISTANCE){
+        hand_confirm = 0;
+        previous_raw_distance = 0;
+        return false;
+    }
+
+    if (hand_confirm > 0){
+        int change = (int)distance - (int)previous_raw_distance;
+        if (change < 0) change = -change;
+        if (change > HAND_STABILITY_MM) hand_confirm = 0;
+    }
+    previous_raw_distance = distance;
+    if (hand_confirm < HAND_CONFIRM_SAMPLES) hand_confirm++;
+    return hand_confirm >= HAND_CONFIRM_SAMPLES;
+}
 
 //generate default sine waveform
 static void make_sine(void){
@@ -193,76 +286,129 @@ bool app_remove(int number){
     return result == FR_OK;
 }
 
-//compare waveform points with normalized standard shapes
-//compare the drawn shape over different periods and phases
+// Classify a hand-drawn waveform using one complete cycle.
+// The waveform's playback samples are not changed by this function.
 static void classify_waveform(const int16_t samples[], int first, int count){
-    const char names[][7] = {"SINE", "SQUARE", "TRIANG", "SAW"};
-    const int N = 64;
-    const int PHASES = 64;
-    float y[N], ref[N];
+    const int N = 96;
+    const float PI2 = 6.283185307f;
+    float y[96], centered[96], ref[96];
+    float minimum = 32768.0f, maximum = -32768.0f;
     float mean = 0.0f, energy = 0.0f;
-    if (count < 2) return;
-    //resample only the actual drawn interval
+
+    if (count < 2 || first < 0 || first + count > AUDIO_TABLE_LEN) return;
+
+    // Keep the exact range the visitor drew, not the padded waveform.
     for (int i = 0; i < N; i++){
         float pos = (float)i * (count - 1) / (N - 1);
         int k = (int)pos;
-        int next = k + 1 < count ? k + 1 : k;
-        y[i] = samples[first + k] + (pos - k) * (samples[first + next] - samples[first + k]);
-        mean += y[i];
+        int next = (k + 1 < count) ? k + 1 : k;
+        float v = samples[first + k] +
+                  (pos - k) * (samples[first + next] - samples[first + k]);
+        y[i] = v;
+        mean += v;
+        if (v < minimum) minimum = v;
+        if (v > maximum) maximum = v;
     }
-    //remove DC offset before comparing shapes
+    float range = maximum - minimum;
     mean /= N;
     for (int i = 0; i < N; i++){
-        y[i] -= mean;
-        energy += y[i] * y[i];
+        centered[i] = y[i] - mean;
+        energy += centered[i] * centered[i];
     }
-    //check for a nearly flat waveform
-    if (energy / N < 1000.0f * 1000.0f){
-        snprintf(ui_wave_name, sizeof(ui_wave_name), "%s", "FLAT");
-        ui_set_waveform_name();
-        return;
-    }
-    float scores[4] = {2, 2, 2, 2};
-    //fit partial cycles and multiple cycles, not just one period
-    for (int step = 0; step <= 30; step++){
-        float cycles = 0.5f + 0.125f * step;
-        for (int phase = 0; phase < PHASES; phase++){
-            for (int type = 0; type < 4; type++){
-                float avg = 0.0f;
-                for (int i = 0; i < N; i++){
-                    float t = cycles * i / (N - 1) + (float)phase / PHASES;
-                    t -= floorf(t);
-                    if (type == 0) ref[i] = sinf(6.2831853f * t);
-                    else if (type == 1) ref[i] = t < 0.5f ? 1.0f : -1.0f;
-                    else if (type == 2) ref[i] = 1.0f - 4.0f * fabsf(t - 0.5f);
-                    else ref[i] = 2.0f * t - 1.0f;
-                    avg += ref[i];
+
+    const char *result = "CUSTOM";
+    if (range < 2500.0f || energy / N < 650.0f * 650.0f){
+        result = "FLAT";
+    } else {
+        int flat_steps = 0, jumps = 0;
+        float jump_threshold = 0.24f * range;
+        float flat_threshold = 0.012f * range;
+        float biggest_jump = 0.0f;
+
+        // Do not include last->first here: an ordinary diagonal must not
+        // appear to have a sawtooth reset at the wraparound boundary.
+        for (int i = 1; i < N; i++){
+            float diff = fabsf(y[i] - y[i - 1]);
+            if (diff < flat_threshold) flat_steps++;
+            if (diff > jump_threshold) jumps++;
+            if (diff > biggest_jump) biggest_jump = diff;
+        }
+        float flat_fraction = (float)flat_steps / (N - 1);
+
+        // A near-straight ramp is a LINE, not a periodic saw or triangle.
+        // R^2 of a straight-line fit is robust to small finger jitter.
+        float sum_xy = 0.0f, sum_xx = 0.0f;
+        for (int i = 0; i < N; i++){
+            float x = (float)i - 0.5f * (N - 1);
+            sum_xy += x * centered[i];
+            sum_xx += x * x;
+        }
+        float line_quality = (sum_xy * sum_xy) / (sum_xx * energy);
+        if (jumps == 0 && line_quality > 0.92f){
+            result = "LINE";
+        } else {
+            // Fit one roughly complete cycle. Accept a little stretching
+            // because real finger-drawn waves are rarely exactly periodic.
+            const float cycles[] = {0.85f, 0.925f, 1.0f, 1.075f, 1.15f, 2.0f};
+            float scores[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+            for (int c = 0; c < 6; c++){
+                for (int phase = 0; phase < 48; phase++){
+                    // 0: sine, 1: square, 2: triangle, 3: sawtooth
+                    for (int type = 0; type < 4; type++){
+                        // Multi-cycle square and saw templates tend to fit
+                        // random scribbles; reserve them for one cycle.
+                        if (c == 5 && type >= 1) continue;
+                        float ref_mean = 0.0f;
+                        for (int i = 0; i < N; i++){
+                            float t = cycles[c] * (float)i / (N - 1) +
+                                      (float)phase / 48.0f;
+                            t -= floorf(t);
+                            if (type == 0) ref[i] = sinf(PI2 * t);
+                            else if (type == 1) ref[i] = t < 0.5f ? 1.0f : -1.0f;
+                            else if (type == 2) ref[i] = 1.0f - 4.0f * fabsf(t - 0.5f);
+                            else ref[i] = 2.0f * t - 1.0f;
+                            ref_mean += ref[i];
+                        }
+                        ref_mean /= N;
+                        float cross = 0.0f, ref_energy = 0.0f;
+                        for (int i = 0; i < N; i++){
+                            float r = ref[i] - ref_mean;
+                            cross += centered[i] * r;
+                            ref_energy += r * r;
+                        }
+                        if (ref_energy < 0.0001f) continue;
+                        float error = 1.0f - cross * cross / (energy * ref_energy);
+                        if (error < 0.0f) error = 0.0f;
+                        if (error < scores[type]) scores[type] = error;
+                    }
                 }
-                avg /= N;
-                float cross = 0.0f, power = 0.0f;
-                for (int i = 0; i < N; i++){
-                    float r = ref[i] - avg;
-                    cross += y[i] * r;
-                    power += r * r;
-                }
-                if (power < 0.0001f) continue;
-                //calculate normalized fitting error
-                float error = fmaxf(0.0f, 1.0f - cross * cross / (energy * power));
-                if (error < scores[type]) scores[type] = error;
             }
+
+            // Square needs sustained plateaus; saw needs a visible reset.
+            // Rounded waves are allowed a generous sine/triangle tie margin.
+            if (jumps >= 1 && scores[3] < 0.40f &&
+                scores[3] + 0.07f < scores[1] &&
+                flat_fraction < 0.75f){
+                result = "SAW";
+            } else if (jumps >= 1 && flat_fraction >= 0.60f &&
+                       scores[1] < 0.40f){
+                result = "SQUARE";
+            } else if (scores[0] <= 0.42f && scores[0] <= scores[2] + 0.007f){
+                result = "SINE";
+            } else if (scores[2] <= 0.28f){
+                result = "TRIANG";
+            } else if (scores[0] <= 0.42f){
+                result = "SINE";
+            }
+            printf("Fit errors: sine=%.3f square=%.3f triangle=%.3f saw=%.3f\n",
+                   scores[0], scores[1], scores[2], scores[3]);
+            printf("Shape: line_fit=%.3f flat=%.2f jumps=%d max_jump=%.2f\n",
+                   line_quality, flat_fraction, jumps, biggest_jump / range);
         }
     }
-    //select the shape with the lowest error
-    int best = 0;
-    for (int i = 0; i < 4; i++){
-        printf("%s fit error: %.4f\n", names[i], scores[i]);
-        if (scores[i] < scores[best]) best = i;
-    }
-    //prefer sine when the sine and triangle fits are nearly tied
-    if (best == 2 && scores[0] <= scores[2] + 0.025f) best = 0;
-    snprintf(ui_wave_name, sizeof(ui_wave_name), "%s", names[best]);
+    snprintf(ui_wave_name, sizeof(ui_wave_name), "%s", result);
     ui_set_waveform_name();
-    printf("Closest waveform: %s\n", names[best]);
+    printf("Closest waveform: %s\n", result);
 }
 
 //load a saved waveform into the audio driver
@@ -634,7 +780,7 @@ int main(void){
     rgb_led_init();
     vibrato_tick = get_absolute_time();
     tft_init();
-    tft_set_rotation(1);
+    tft_set_rotation(3);
     tft_fill_screen(COLOR_BLACK);
     init_sd();
 
@@ -676,6 +822,12 @@ int main(void){
     absolute_time_t next_log = get_absolute_time();
     const int count = sizeof(notes) / sizeof(notes[0]);
 
+    // Gesture Hero: a short PLAY press operates normally; hold to toggle slow mode.
+    // The website is read-only and receives this setting through serial printf.
+    bool hero_play_pending = false;
+    bool hero_slow = false;
+    uint32_t hero_press_ms = 0;
+
     while (true){
 
         controls_update();
@@ -683,9 +835,26 @@ int main(void){
         rgb_led_update(ui_mode());
         //check button presses
         uint8_t button_events = buttons_poll();
+        if (button_events & BTN_MASK(BTN_PLAY)){
+            // Defer PLAY until release so a long hold doesn't start/stop audio.
+            hero_play_pending = true;
+            hero_press_ms = to_ms_since_boot(get_absolute_time());
+            button_events &= (uint8_t)~BTN_MASK(BTN_PLAY);
+        }
         if (button_events != 0){
             ui_handle_buttons(button_events);
             printf("UI mode: %d\n", ui_mode());
+        }
+        if (hero_play_pending && gpio_get(BTN_PIN_PLAY)){
+            uint32_t held_ms = to_ms_since_boot(get_absolute_time()) - hero_press_ms;
+            if (held_ms >= 650){
+                hero_slow = !hero_slow;
+                printf("GAME_SPEED,%s\n", hero_slow ? "SLOW" : "NORMAL");
+            } else {
+                ui_handle_buttons(BTN_MASK(BTN_PLAY));
+                printf("UI mode: %d\n", ui_mode());
+            }
+            hero_play_pending = false;
         }
 
         //read touchscreen every 5 ms
@@ -693,7 +862,7 @@ int main(void){
             if (touch_ok){
                 int status = read_touch();
                 if (status == 1){
-                    rotate_touch(1);
+                    rotate_touch(3);
                     int x = touch_get_x();
                     int y = touch_get_y();
                     ui_touch(true, x, y);
@@ -710,7 +879,7 @@ int main(void){
         if (time_reached(next_sensor)){
             if (tof_ok && (playing || song_playing)){
                 uint16_t distance = read_distance();
-                if (distance != TOF_INVALID_DISTANCE){
+                if (hand_distance_accepted(distance)){
                     float d = filter_distance(distance);
                     if (song_playing) update_hand_speed(d);
                     //limit distance to the playable range

@@ -9,6 +9,7 @@
 #define MODE_LIBRARY 3
 #define MODE_SONGS 4
 #define MODE_SONG 5
+#define MODE_KEY 6
 
 //canvas dimensions
 #define CANVAS_X 32
@@ -58,3 +59,11 @@ void app_song_select(int number);
 void app_song_start(void);
 void app_save(void);
 void app_scan(void);
+//Key/scale selection from the TFT screen.
+void app_key_step(int delta);
+void app_key_mode(int minor);
+void app_key_spelling(int flats);
+int app_key_is_minor(void);
+int app_key_uses_flats(void);
+void app_key_label(char out[16]);
+int app_key_note_label(float hz, char out[5]);

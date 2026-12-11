@@ -63,14 +63,63 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
   .readout>div:nth-child(n+3){border-top:1px solid var(--line)}
   .two{grid-template-columns:1fr}
 }
+
+/* The visitors only need Play and Gesture Hero. All hidden elements remain to
+   keep existing non-game JavaScript and optional serial integrations intact. */
+nav button[data-tab="lab"],nav button[data-tab="recordings"]{display:none!important}
+#lab,#recordings{display:none!important}
+:root{--bg:#f5f0e8;--paper:#fffdf8;--ink:#25332b;--muted:#777269;--line:#d9d0c1;--accent:#b95f3e;--blue:#527a69}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1260px;padding:34px clamp(18px,4vw,56px)}
+header{border-color:var(--line);padding-bottom:22px}h1{font-size:43px;letter-spacing:-.05em;color:#28372e}
+nav{border-color:var(--line);margin:20px 0 28px}nav button{border:0!important;border-radius:0!important;padding:13px 18px!important;margin-bottom:0!important}
+nav button.active{border-bottom:3px solid var(--accent)!important;background:none!important;color:var(--ink)}
+button,select{border-radius:8px;padding:9px 13px;min-height:40px}
+button.primary{background:#293f33;border-color:#293f33;color:white}button.primary:hover{background:#3c5647}
+.panel,.readout{border-radius:12px;box-shadow:0 7px 22px rgba(38,45,33,.04)}
+.readout{overflow:hidden}.readout>div:first-child{background:#304338;color:#fff4e8}.readout>div:first-child .label,.readout>div:first-child small{color:#e4dacf}
+.readout>div:first-child .value{color:#efb286;font-family:Georgia,serif;font-size:44px}
+.eyebrow,.hero-meta{font-size:10px;letter-spacing:.18em;font-weight:800;color:var(--accent)}
+.hero-heading{display:flex;justify-content:space-between;align-items:end;gap:22px;margin:0 0 25px;flex-wrap:wrap}
+.hero-heading h2{font:600 clamp(40px,5.1vw,73px)/1.05 Georgia,serif;letter-spacing:-.06em;margin:5px 0 8px}
+.hero-period{color:var(--accent)}.hero-subtitle{font-size:16px;color:var(--muted);margin:0}
+.hero-controls{display:flex;flex-direction:column;gap:6px}.hero-controls label{font-size:10px;font-weight:750;letter-spacing:.11em;color:var(--muted)}
+.hero-tutorial{display:grid;grid-template-columns:auto auto 1fr auto;gap:22px;align-items:center;background:#ece2d3;border:1px solid #ded0bf;border-radius:16px;padding:24px;margin:0 0 18px}
+.tutorial-count{align-self:start;color:#a18a77;font:700 11px ui-monospace,Menlo,monospace;white-space:nowrap}
+.tutorial-icon{background:#f8f1e7;color:#b95f3e;font:400 58px/1 Georgia,serif;width:75px;height:75px;border-radius:50%;display:grid;place-items:center}
+.hero-tutorial h3{font:600 clamp(22px,2.5vw,33px)/1.15 Georgia,serif;letter-spacing:-.035em;margin:7px 0 6px}
+.hero-tutorial p{margin:0;color:#6a6257;max-width:500px;font-size:13px}
+.tutorial-aside{border-left:1px solid #cfbdab;padding-left:20px;max-width:220px;display:flex;flex-direction:column;gap:6px}
+.tutorial-aside strong{font:800 10px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#466352}
+.tutorial-aside span{font-size:12px;color:#635c52}
+.hero-board{background:#293e33;color:#fcf4e7;border-radius:17px;padding:27px 28px 24px;box-shadow:0 18px 37px rgba(35,49,36,.13)}
+.hero-board-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hero-board .hero-meta{color:#b7d0bf}.hero-board #target{font:600 clamp(27px,3vw,41px)/1.2 Georgia,serif;letter-spacing:-.04em;margin-top:7px}
+.hero-stage{border:1px solid #7c9481;color:#d3dfd1;border-radius:30px;padding:8px 15px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.1em}
+.hero-board .gameStats{display:flex;gap:22px;flex-wrap:wrap;border-bottom:1px solid #54705d;padding:18px 0;margin:0}
+.hero-board .gameStats span{color:#ced7ca;font-size:12px}.hero-board .gameStats b{font-size:15px;color:#f1b48a}
+#heroSpeed{margin-left:auto;letter-spacing:.05em}
+.hero-board #game{height:320px;margin-top:12px;border-radius:10px;background:#344b3e}
+.hero-feedback{min-height:25px;margin:12px 0 16px;color:#f2c9a9;font:600 15px/1.5 Georgia,serif}
+.hero-actions{display:flex;align-items:center;gap:11px;flex-wrap:wrap}.hero-actions .primary{background:#f0b184;border-color:#f0b184;color:#27362a}.hero-actions .primary:hover{background:#f6c59f}
+.hero-actions button:not(.primary){background:transparent;color:#e5dfd4;border-color:#829488}.hero-actions small{margin-left:auto;color:#d0d7c9}
+@media(max-width:800px){.hero-tutorial{grid-template-columns:auto 1fr;gap:12px}.tutorial-count{grid-column:1/-1}.tutorial-aside{grid-column:1/-1;max-width:none;border:0;border-top:1px solid #cfbdab;padding:12px 0 0}.hero-controls{width:100%}.hero-board{padding:20px 16px}.hero-board #game{height:270px}}
+@media(max-width:600px){main{padding:18px 14px}.readout{grid-template-columns:1fr 1fr}.readout>div:nth-child(3){border-left:0;border-top:1px solid var(--line)}.readout>div:nth-child(4){border-top:1px solid var(--line)}.two{grid-template-columns:1fr}.hero-heading h2{font-size:48px}}
+
 </style>
+<link rel="stylesheet" href="studio.css">
+<!-- match-melody-song-update-v1 -->
 </head>
 <body>
 <main>
 <header>
-  <div>
-    <h1>Draw-A-Min</h1>
-    <p>Hand-controlled synth &middot; RP2350 + ToF distance sensor</p>
+  <div class="brand-lockup">
+    <div class="brand-mark" aria-hidden="true"></div>
+    <div>
+      <div class="brand-eyebrow">An instrument you draw &amp; play</div>
+      <h1>Draw-A-Min</h1>
+      <p>RP2350 / hand-tracked sound / custom waveforms</p>
+    </div>
   </div>
   <div class="bar">
     <span id="status">Disconnected</span>
@@ -79,17 +128,18 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
   </div>
 </header>
 
-<nav>
-  <button class="active" data-tab="live">Play</button>
-  <button data-tab="lab">Waveforms</button>
-  <button data-tab="recordings">Recordings</button>
-  <button data-tab="challenge">Game</button>
+<nav aria-label="Instrument sections">
+  <button class="active" data-tab="live"><span>01</span> Play</button>
+  <button data-tab="lab"><span>02</span> Waveforms</button>
+  <button data-tab="recordings"><span>03</span> Recordings</button>
+  <button data-tab="challenge">See How You Do</button>
 </nav>
 
 <section id="live">
-  <div class="readout">
+  <div class="section-head"><div><div class="section-kicker">Live instrument</div><h2>Play by feel.</h2></div><div class="section-note">Move your hand over the distance sensor to change pitch and volume. Draw a waveform on the TFT to change the sound itself.</div></div>
+  <div class="readout" aria-label="Live instrument readings">
     <div><div class="label">Note</div><div class="value" id="note">—</div><small id="hz">— Hz</small></div>
-    <div><div class="label">Distance (mm)</div><div class="value" id="distance">—</div><small>playable 100–800</small></div>
+    <div><div class="label">Distance (mm)</div><div class="value" id="distance">—</div><small>playable 100–600</small></div>
     <div><div class="label">Volume</div><div class="value" id="volume">—</div><progress id="volbar" max="100" value="0"></progress></div>
     <div><div class="label">Waveform</div><div class="value" id="shape">—</div><small id="playMode">waiting for data</small></div>
   </div>
@@ -100,7 +150,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
   </div>
 
   <div class="two">
-    <div class="panel"><h2>Hand position</h2><canvas id="hand"></canvas></div>
+    <div class="panel"><h2>Hand position / distance</h2><canvas id="hand"></canvas></div>
     <div class="panel">
       <h2>Song tempo</h2>
       <div class="value" id="tempo">— BPM</div>
@@ -110,7 +160,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
   </div>
 
   <div class="panel">
-    <h2>Knobs</h2>
+    <h2>Physical controls</h2>
     <div class="knobs" id="knobs"></div>
     <small id="knobStatus">No knob readings yet</small>
   </div>
@@ -123,8 +173,9 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
 </section>
 
 <section id="lab" class="hidden">
+  <div class="section-head"><div><div class="section-kicker">Sound design</div><h2>Make a sound your own.</h2></div><div class="section-note">Draw one cycle, listen in the browser, and study the harmonic content. Board waveform saves arrive over serial.</div></div>
   <div class="panel">
-    <h2>Waveforms from the board</h2>
+    <h2>Saved sound library</h2>
     <div id="gallery" class="gallery"></div>
     <small>These come from WAVE messages over serial, so it's not everything on the SD card.</small>
   </div>
@@ -152,6 +203,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
 </section>
 
 <section id="recordings" class="hidden">
+  <div class="section-head"><div><div class="section-kicker">Performance archive</div><h2>Keep the good takes.</h2></div><div class="section-note">Record live sensor readings, replay a session, or export the measurements for analysis.</div></div>
   <div class="panel">
     <h2>Recorder</h2>
     <p class="muted">Records the serial readings with timestamps. You can replay them on the Play tab or save them as a CSV.</p>
@@ -166,35 +218,39 @@ footer{color:var(--muted);font-size:12px;margin-top:24px;border-top:1px solid va
 </section>
 
 <section id="challenge" class="hidden">
-  <div class="panel">
-    <div class="bar spread">
-      <h2>Gesture Hero</h2>
-      <div class="bar">
-        <select id="song"><option>Ode to Joy</option><option>Twinkle Twinkle</option><option>Jingle Bells</option></select>
-        <select id="difficulty"><option value="practice">Practice</option><option value="1200">Easy</option><option value="850">Medium</option><option value="600">Hard</option></select>
-        <button class="primary" id="startGame">Start</button>
-        <button id="stopGame">Stop</button>
-      </div>
+  <div class="hero-heading">
+    <div><div class="eyebrow">A LITTLE CHALLENGE</div><h2>Match the Melody<span class="hero-period">.</span></h2>
+      <p class="hero-subtitle">Move your hand to the right and try to match the note.</p></div>
+    <div class="hero-controls">
+      <label for="song">CHOOSE A SONG</label>
+      <select id="song"><option>Ode to Joy</option><option>Twinkle Twinkle</option><option>Jingle Bells</option><option>Mary Had a Little Lamb</option><option>Frere Jacques</option><option>Hot Cross Buns</option><option>London Bridge</option><option>Row Row Row Your Boat</option></select>
+      <select id="difficulty" class="hidden"><option value="practice">Practice</option></select>
     </div>
-    <p class="muted">Put the board in PLAY mode (not song mode) and move your hand to hit each note. In demo mode you can use keys 1–8 instead.</p>
-    <div class="gameStats">
-      <span>Score <b id="score">0</b></span>
-      <span>Accuracy <b id="accuracy">—</b></span>
-      <span>Combo <b id="combo">0</b></span>
-    </div>
-    <canvas id="game"></canvas>
-    <div class="target" id="target">Ready</div>
-    <div id="feedback" aria-live="polite">Pick a song and hit start.</div>
-    <small id="best"></small>
+  </div>
+  <div class="hero-tutorial" id="heroTutorial">
+    <div class="tutorial-count">01 / 03</div>
+    <div class="tutorial-icon" aria-hidden="true">↕</div>
+    <div><div class="eyebrow">HOW TO PLAY</div>
+      <h3 id="heroInstruction">Move your hand to the right.</h3>
+      <p id="heroHelp">Use your hand to find the highlighted note. Hold PLAY to slow it down.</p></div>
+    <div class="tutorial-aside"><strong>PLAY</strong><span>Tap the button on your instrument to begin.<br>Hold PLAY to slow it down.</span></div>
+  </div>
+  <div class="hero-board">
+    <div class="hero-board-top"><div><span class="hero-meta">CURRENT CHALLENGE</span><div id="target">Tap PLAY to begin</div></div>
+      <div class="hero-stage" id="heroStage">READY</div></div>
+    <div class="gameStats"><span>Notes hit <b id="score">0</b></span><span>Accuracy <b id="accuracy">—</b></span><span>Streak <b id="combo">0</b></span><span id="heroSpeed">PACE · NORMAL</span></div>
+    <canvas id="game" aria-label="Eight-note guide with highlighted target and live hand-controlled note"></canvas>
+    <div class="hero-feedback" id="feedback" aria-live="polite">Move your hand to the right to play.</div>
+    <div class="hero-actions"><button class="primary" id="startGame">Start practice</button><button id="stopGame">Restart</button><small id="best"></small></div>
   </div>
 </section>
 
-<footer>Draw-A-Min &mdash; RP2350, ToF distance sensor, SPI TFT. The page only reads from the board (115200 baud). Demo mode and the waveform preview run in the browser.</footer>
+<footer>Draw-A-Min &mdash; RP2350, ToF distance sensor, SPI TFT. The page only reads from the board (115200 baud). The website reads sensor data and never changes the RP2350 GPIO or firmware.</footer>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-const C = {grid:'#e6e0d3', text:'#8a8478', ink:'#23211d', accent:'#c4532d', blue:'#2f5d8a', lane1:'#faf7f0', lane2:'#f1ece1', dim:'#b9b1a0'};
+const C = {grid:'#e4d9c9', text:'#837668', ink:'#26312b', accent:'#b85f3e', blue:'#527869', lane1:'#fcf8f0', lane2:'#f2eadd', dim:'#c6b7a4'};
 let port, reader, reading = false, demoTimer = null, replayTimer = null, recording = false, records = [], recordStart = 0;
 let history = [], last = null, tempoHistory = [], audio, osc = null;
 const N = 256;
@@ -211,7 +267,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dat
 function log(s){ const t = $('terminal'); t.textContent = (t.textContent + s + '\n').slice(-24000); t.scrollTop = t.scrollHeight; }
 $('clear').onclick = () => $('terminal').textContent = '';
 
-function status(s){ $('status').textContent = s; }
+function status(s){ $('status').textContent = s; $('status').dataset.state = /connected/i.test(s) ? 'connected' : /demo|simulation/i.test(s) ? 'demo' : 'disconnected'; }
 function stopDemo(){ clearInterval(demoTimer); demoTimer = null; $('demo').textContent = 'Demo mode'; }
 function stopReplay(){ clearTimeout(replayTimer); replayTimer = null; }
 function resetLive(){
@@ -273,7 +329,7 @@ function sample(s){
   gameSample(s);
   last = s; history.push(s); if (history.length > 100) history.shift();
   const midi = s.hz > 0 ? Math.round(69 + 12*Math.log2(s.hz/440)) : null;
-  const actual = midi === null ? '—' : ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((midi%12)+12)%12] + (Math.floor(midi/12)-1);
+  const actual = midi === null ? '—' : nearestNaturalLabel(s.hz);
   const song = s.note.trim() === 'SONG';
   $('note').textContent = song ? actual : s.note;
   $('playMode').textContent = song ? 'song mode' : 'free play';
@@ -331,11 +387,11 @@ function render(){
     let [g, w, h] = a;
     g.fillStyle = C.ink; g.fillRect(12, h/2-18, 26, 36);
     g.fillStyle = C.accent; g.globalAlpha = .1;
-    g.beginPath(); g.moveTo(38, h/2); g.lineTo(w-15, 15); g.lineTo(w-15, h-15); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(38, h/2); g.lineTo(w-110, h/2-30); g.lineTo(w-110, h/2+30); g.closePath(); g.fill();
     g.globalAlpha = 1;
     g.font = '11px system-ui'; g.fillStyle = C.text; g.fillText('sensor', 8, h/2+32);
     if (last){
-      let x = 38 + (w-60)*Math.min(1, last.distance/800);
+      let x = 38 + (w-60)*Math.min(1, last.distance/600);
       g.strokeStyle = C.accent; g.setLineDash([4,4]); g.beginPath(); g.moveTo(38, h/2); g.lineTo(x, h/2); g.stroke(); g.setLineDash([]);
       g.fillStyle = C.blue; g.beginPath(); g.arc(x, h/2, 10, 0, Math.PI*2); g.fill();
       g.fillStyle = C.ink; g.font = '13px ui-monospace,monospace';
@@ -449,12 +505,30 @@ $('replay').onclick = () => {
 window.addEventListener('resize', render);
 render();
 
+// C-major natural-note labels only (for display of smoothing transitions).
+function nearestNaturalLabel(hz){
+  if (!(hz > 0)) return '—';
+  const hzValues = [261.63,293.66,329.63,349.23,392.00,440.00,493.88,523.25];
+  const names = ['C4','D4','E4','F4','G4','A4','B4','C5'];
+  let best = 0, error = Infinity;
+  for (let i = 0; i < hzValues.length; i++) {
+    const diff = Math.abs(Math.log2(hz / hzValues[i]));
+    if (diff < error) { error = diff; best = i; }
+  }
+  return names[best];
+}
+
 /* ---- game ---- */
 const scale = [60,62,64,65,67,69,71,72], labels = ['C4','D4','E4','F4','G4','A4','B4','C5'];
 const melodies = {
   'Ode to Joy':[2,2,3,4,4,3,2,1,0,0,1,2,2,1,1,2,2,3,4,4,3,2,1,0,0,1,2,1,0,0],
   'Twinkle Twinkle':[0,0,4,4,5,5,4,3,3,2,2,1,1,0,4,4,3,3,2,2,1,4,4,3,3,2,2,1,0,0,4,4,5,5,4,3,3,2,2,1,1,0],
-  'Jingle Bells':[2,2,2,2,2,2,2,4,0,1,2,3,3,3,3,3,2,2,2,2,1,1,2,1,4]
+  'Jingle Bells':[2,2,2,2,2,2,2,4,0,1,2,3,3,3,3,3,2,2,2,2,1,1,2,1,4],
+  'Mary Had a Little Lamb':[2, 1, 0, 1, 2, 2, 2, 1, 1, 1, 2, 4, 4, 2, 1, 0, 1, 2, 2, 2, 2, 1, 1, 2, 1, 0],
+  'Frere Jacques':[0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4, 4, 5, 4, 3, 2, 0, 4, 5, 4, 3, 2, 0, 0, 4, 0, 0, 4, 0],
+  'Hot Cross Buns':[2, 1, 0, 2, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 1, 0],
+  'London Bridge':[4, 5, 4, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 4, 5, 4, 3, 2, 3, 4, 1, 4, 2, 0],
+  'Row Row Row Your Boat':[0, 0, 0, 1, 2, 2, 1, 2, 3, 4, 7, 7, 7, 4, 4, 4, 2, 2, 2, 0, 0, 0, 4, 3, 2, 1, 0]
 };
 let game = null, frame = 0;
 function updateScore(){
@@ -514,16 +588,16 @@ function gameLoop(now){
 function gameSample(s){
   if (!game || mode === 'replay' || (mode === 'demo' && !s.manual) || s.note === 'SONG' || s.volume < 1 || performance.now() < game.since) return;
   let m = Math.round(69 + 12*Math.log2(s.hz/440));
-  if (m === scale[game.notes[game.i]]){
+  const deviceNaturalNote = String(s.note || '').trim().toUpperCase();
+  const targetNaturalNote = labels[game.notes[game.i]].toUpperCase();
+  const matchedNatural = deviceNaturalNote === targetNaturalNote ||
+    (s.manual === true && m === scale[game.notes[game.i]]);
+  if (matchedNatural){
     if (game.difficulty === 'practice') advance(true);
     else { game.matched = true; $('feedback').textContent = 'On it'; }
   }
 }
-window.addEventListener('keydown', e => {
-  if (mode !== 'demo' || !game || e.repeat || !/^[1-8]$/.test(e.key)) return;
-  let i = +e.key - 1, hz = 440*2**((scale[i]-69)/12);
-  tone(hz); gameSample({hz, note:labels[i], volume:50, manual:true});
-});
+
 
 /* ---- knobs + saved waveforms ---- */
 let collection = [];
@@ -583,6 +657,186 @@ function showGallery(){
   $('knobs').append(e);
 });
 showGallery();
+
+/* Gesture Hero / visitor-first override. No keyboard input or board writes.
+   Hardware PLAY short press starts audio; long hold toggles pace via serial. */
+let heroSlow = false;
+const heroPractice = [0,2,4];
+let heroLastNote = -1;
+let heroGuardMs = 0;
+function heroHelp(step, heading, body) {
+  document.querySelector('.tutorial-count').textContent = step;
+  $('heroInstruction').textContent = heading;
+  $('heroHelp').textContent = body;
+}
+function heroReset() {
+  if (typeof frame !== 'undefined') cancelAnimationFrame(frame);
+  game = null; heroLastNote = -1;
+  $('score').textContent = '0'; $('accuracy').textContent = '—'; $('combo').textContent = '0';
+  $('heroStage').textContent = 'READY'; $('target').textContent = 'Tap PLAY to begin';
+  $('feedback').textContent = 'Move your hand to the right to play.';
+  heroHelp('01 / 03', 'Move your hand to the right.', 'Use your hand to find the highlighted note. Hold PLAY to slow it down.');
+  heroRender();
+}
+function heroBegin() {
+  if (game) cancelAnimationFrame(frame);
+  game = {phase:'practice',notes:heroPractice.slice(),i:0,hits:0,combo:0,score:0,since:performance.now(),matched:false,song:$('song').value};
+  heroGuardMs = performance.now()+450;
+  $('heroStage').textContent = 'PRACTICE';
+  heroHelp('02 / 03','Find the highlighted note.','Move your hand to find the note. You have as much time as you need for the first three notes.');
+  $('feedback').textContent = 'Try reaching C4 first. No timer yet.';
+  heroUpdate(); frame = requestAnimationFrame(heroLoop);
+}
+function heroStartRound() {
+  if (!game) return;
+  const song = $('song').value;
+  const whole = melodies[song] || melodies['Ode to Joy'];
+  game.phase='round'; game.notes=whole.slice(0,12); game.i=0;game.since=performance.now();game.combo=0;game.matched=false;game.song=song;
+  heroGuardMs=performance.now()+450;
+  $('heroStage').textContent='SONG CHALLENGE';
+  heroHelp('03 / 03','You are playing the melody!','Follow each note as it appears. Hold the physical PLAY button to switch between normal and slow pace.');
+  $('feedback').textContent='Nice work! Keep going — you can do this.';
+  heroUpdate();
+}
+function heroUpdate() {
+  if (!game) return;
+  $('score').textContent=String(game.score);
+  $('accuracy').textContent=game.i?Math.round(100*game.hits/game.i)+'%':'—';
+  $('combo').textContent=String(game.combo);
+  $('target').textContent='Find '+labels[game.notes[game.i]];
+  $('heroSpeed').textContent=heroSlow?'PACE · SLOW':'PACE · NORMAL';
+}
+function heroHit() {
+  if (!game) return;
+  game.hits++;game.combo++;game.score+=100;
+  game.i++;game.since=performance.now();heroGuardMs=performance.now()+480;
+  $('feedback').textContent=['You got it!','Exactly right!','That sounds good!','Keep it up!'][game.i%4];
+  if (game.i>=game.notes.length){
+    if (game.phase==='practice') {heroStartRound(); return;}
+    $('feedback').textContent='A full melody — you did it!';
+    $('target').textContent='Great performance!';$('heroStage').textContent='COMPLETE';
+    heroHelp('03 / 03','That was your performance.','Want to go again? Tap PLAY on the instrument or choose Restart.');
+    try {let key='dam-hero-best-'+game.song;let best=Math.max(game.score,+(localStorage.getItem(key)||0));localStorage.setItem(key,best);$('best').textContent='Best score: '+best;}catch{}
+    $('score').textContent=String(game.score);$('accuracy').textContent=Math.round(100*game.hits/game.i)+'%';
+    $('combo').textContent=String(game.combo);
+    game=null;return;
+  }
+  heroUpdate();
+}
+function heroLoop(now) {
+  if (!game) {heroRender();return;}
+  if(game.phase==='round' && now-game.since>=(heroSlow?7000:5000)) {
+    game.combo=0;game.i++;game.since=now;heroGuardMs=now+450;
+    $('feedback').textContent='No worries — follow the next note.';
+    if(game.i>=game.notes.length){
+      $('target').textContent='Song complete!';$('heroStage').textContent='COMPLETE';
+      $('feedback').textContent='Nice try! Tap PLAY and try to beat your score.';
+      game=null;heroRender();return;
+    }
+    heroUpdate();
+  }
+  heroRender();frame=requestAnimationFrame(heroLoop);
+}
+function heroRender() {
+  const a=ctx('game');if(!a)return;
+  const [c,w,h]=a;const gap=7, bw=w/8;
+  c.clearRect(0,0,w,h);
+  const index=game?game.notes[game.i]:-1;
+  for(let i=0;i<8;i++){
+    const x=i*bw+gap/2, y=36, ww=bw-gap;
+    c.fillStyle=i===index?'#efb084':i===heroLastNote?'#638a71':'#405e4c';
+    c.beginPath();c.roundRect(x,y,ww,h-92,8);c.fill();
+    c.fillStyle=i===index?'#263a30':'#d8e2d4';
+    c.font='700 12px ui-monospace,Menlo,monospace';c.textAlign='center';
+    c.fillText(labels[i],i*bw+bw/2,h-30);
+  }
+  c.textAlign='left';c.fillStyle='#d9e7d6';c.font='12px system-ui';
+  c.fillText('LOWER  ←  HAND DISTANCE  →  HIGHER',14,20);
+  if(game&&index>=0){
+    const x=index*bw+bw/2;
+    c.fillStyle='#263a30';c.font='700 27px Georgia,serif';c.textAlign='center';
+    c.fillText('★',x,h/2+12);
+    c.textAlign='left';
+    if(game.phase==='round'){
+      const period=heroSlow?3300:2300;
+      c.fillStyle='#e9b486';c.fillRect(0,h-7,w*Math.max(0,1-(performance.now()-game.since)/period),5);
+    }
+  }
+}
+// Override the original entry points; preserve Web Serial, telemetry and board UI.
+$('startGame').onclick=heroBegin;
+$('stopGame').onclick=heroReset;
+const originalParse=parse;
+parse=function(s){
+  originalParse(s);
+  const speed=s.match(/^GAME_SPEED,(SLOW|NORMAL)\s*$/i);
+  if(speed){heroSlow=speed[1].toUpperCase()==='SLOW';$('heroSpeed').textContent=heroSlow?'PACE · SLOW':'PACE · NORMAL';$('feedback').textContent=heroSlow?'Extra time enabled. Take your time!':'Normal pace enabled.';}
+  if(/^Playback started\s*$/i.test(s)&&!game&&!document.getElementById('challenge').classList.contains('hidden'))heroBegin();
+};
+gameSample=function(s){
+  if(!game || mode!=='hardware' || !s || s.note==='SONG' || s.volume<1 || !(s.hz>0)||performance.now()<heroGuardMs)return;
+  heroLastNote=scale.indexOf(Math.round(69+12*Math.log2(s.hz/440)));
+  if(heroLastNote===game.notes[game.i])heroHit();
+};
+heroReset();
+
+</script>
+<!-- DRAW-A-MIN LOCAL SERIAL BRIDGE -->
+<script>
+/* This page is read-only. server.py is the sole owner of the serial port. */
+(() => {
+  const connectButton = document.getElementById('connect');
+  const demoButton = document.getElementById('demo');
+  if (connectButton) connectButton.hidden = true;
+  if (demoButton) demoButton.hidden = true;
+  // More robust than CSS frameworks with custom button display rules.
+  if (connectButton) connectButton.style.display = 'none';
+  if (demoButton) demoButton.style.display = 'none';
+
+  const indicator = document.getElementById('status');
+  const setIndicator = (message, live) => {
+    if (typeof status === 'function') status(message);
+    else if (indicator) indicator.textContent = message;
+    if (indicator) {
+      indicator.dataset.state = live ? 'connected' : 'disconnected';
+      indicator.setAttribute('aria-live', 'polite');
+    }
+  };
+
+  if (!window.EventSource) {
+    setIndicator('This browser does not support live events', false);
+    return;
+  }
+
+  setIndicator('Connecting to local serial server…', false);
+  const source = new EventSource('/events');
+
+  source.onmessage = event => {
+    let message;
+    try { message = JSON.parse(event.data); } catch { return; }
+    if (message.type === 'status') {
+      const ready = message.value === 'Serial connected';
+      if (ready) {
+        if (typeof stopDemo === 'function') stopDemo();
+        if (typeof stopReplay === 'function') stopReplay();
+        if (typeof mode !== 'undefined') mode = 'hardware';
+        setIndicator('Board connected · live', true);
+      } else {
+        if (typeof mode !== 'undefined') mode = 'idle';
+        setIndicator('Waiting for board…', false);
+      }
+    } else if (message.type === 'line') {
+      if (typeof parse === 'function') parse(String(message.value));
+    }
+  };
+
+  source.onerror = () => {
+    if (typeof mode !== 'undefined') mode = 'idle';
+    setIndicator('Waiting for server · run server.py', false);
+  };
+
+  window.addEventListener('pagehide', () => source.close());
+})();
 </script>
 </body>
 </html>
